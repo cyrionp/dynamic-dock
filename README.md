@@ -36,6 +36,21 @@ JavaScript and CSS, so the whole app stays small and light on RAM and CPU.
   closed. If another app (PowerToys Run, for one) already holds
   `Alt+Space`, the dock offers another shortcut; **Settings → Launcher** has
   the rest.
+  - **Clipboard history:** `c ` (or a shortcut of its own) lists what you
+    copied, text and pictures; Enter pastes it into the app you were in, and
+    entries can be pinned. It is saved encrypted with your Windows account
+    (DPAPI), and copies that password managers mark as private, or that come
+    from apps you exclude, are never kept.
+  - **Files:** your Desktop, Downloads, recently opened files and any folders
+    you add; `f ` searches files only. Folders are watched, so new files
+    show up at once.
+  - **Unit converter:** `10 km to mi`, `72f c`, `5 gb mb`, `1,5 saat dakika`.
+  - **Your commands:** give a PowerShell, cmd or program command a name and
+    run it from the box; what you type after the name goes in place of `{q}`.
+  - **Search keywords:** `yt lo-fi`, `gh tauri`, `wiki …`, `maps …` or your
+    own.
+  - **Widget commands:** `timer 10m`, `note buy milk`, `todo pay rent`,
+    `vol 30`, `mute`, `play`, `next`.
 - **Folders.** Drag an app onto another and hold to make a folder, as on a
   phone; drop more apps on it, rename it, take apps out or ungroup it.
 - **30+ widgets:** apps, launcher, Start, search, Task View, Widgets,
@@ -128,7 +143,8 @@ Layout:
 - `src/settings` – the settings window.
 - `src/launcher` – Dynamic Launcher's page; its search lives in
   `src-tauri/src/palette` (fuzzy matching, learning, calculator, the
-  built-in settings pages and commands).
+  built-in settings pages and commands, clipboard history, file index, unit
+  converter and widget commands).
 - `src/lib` – shared config schema, themes, icons and translations.
 
 ## Releasing

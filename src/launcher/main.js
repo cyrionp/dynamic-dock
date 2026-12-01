@@ -9,9 +9,10 @@ import "./launcher.css";
 import { call, on, inTauri } from "../lib/tauri.js";
 import { loadConfig, saveConfig, onConfigChange, ZONES } from "../lib/config.js";
 import { applyLook } from "../lib/themes.js";
-import { setLang, getLang, t } from "../lib/i18n.js";
+import { setLang, getLang, t, locale } from "../lib/i18n.js";
 import { icon } from "../lib/icons.js";
-import { escapeHtml } from "../lib/util.js";
+import { escapeHtml, formatDuration } from "../lib/util.js";
+import { load, save, newId } from "../lib/store.js";
 import { getIcon } from "../dock/data.js";
 import { demoSearch } from "./demo.js";
 
@@ -80,7 +81,7 @@ async function applyConfig() {
 
 /* ---------- searching ---------- */
 
-const MODES = { "=": "Calculator", ">": "Commands", "w ": "Open windows", "?": "Web" };
+const MODES = { "=": "Calculator", ">": "Commands", "w ": "Open windows", "f ": "Files", "c ": "Clipboard", "?": "Web" };
 
 function modeOf(text) {
   const t2 = text.trimStart();
@@ -106,6 +107,10 @@ async function search(keepSelection = false) {
 /* ---------- drawing ---------- */
 
 const KIND = {
+  convert: "Converter",
+  script: "Your command",
+  file: "File",
+  clip: "Clipboard",
   app: "App",
   window: "Window",
   setting: "Settings",
@@ -123,7 +128,7 @@ const fold = (s) => [...s].map((c) => FOLD[c] ?? c.toLowerCase().normalize("NFD"
 
 /** The title with the typed letters marked. */
 function highlight(title, query) {
-  const q = fold(query.trim().replace(/^(=|>|w |\?)/, "").trim());
+  const q = fold(query.trim().replace(/^(=|>|w |f |c |\?)/, "").trim());
   if (!q) return escapeHtml(title);
   const chars = [...title];
   const f = fold(title);
@@ -155,16 +160,60 @@ function highlight(title, query) {
   return inMark ? `${out}</mark>` : out;
 }
 
+const MEDIA = { toggle: "Play or pause", next: "Next track", previous: "Previous track" };
+
+function widgetTitle(hit) {
+  switch (hit.target) {
+    case "timer":
+      return t("Start a {time} timer", { time: formatDuration(Number(hit.args)) }) + (hit.title ? ` · ${hit.title}` : "");
+    case "note":
+      return t("Add a note: {text}", { text: hit.title });
+    case "todo":
+      return t("Add a to-do: {text}", { text: hit.title });
+    case "volume":
+      return t("Set the volume to {n}%", { n: hit.args });
+    case "mute":
+      return t("Mute or unmute");
+    default:
+      return t(MEDIA[hit.args] || "Play or pause");
+  }
+}
+
+/** "3 min ago", "yesterday"… in the dock's language. */
+function ago(secs) {
+  const d = Math.round(secs - Date.now() / 1000);
+  const rtf = new Intl.RelativeTimeFormat(locale() || "en", { numeric: "auto" });
+  if (Math.abs(d) < 45) return t("just now");
+  if (Math.abs(d) < 3600) return rtf.format(Math.round(d / 60), "minute");
+  if (Math.abs(d) < 86400) return rtf.format(Math.round(d / 3600), "hour");
+  return rtf.format(Math.round(d / 86400), "day");
+}
+
+/** C:\Users\me\Desktop → ~\Desktop */
+const shortPath = (p) => String(p || "").replace(/^[A-Z]:\\Users\\[^\\]+/i, "~");
+
 function title(hit) {
-  if (hit.kind === "web") return escapeHtml(t("Search the web for “{q}”", { q: hit.title }));
-  if (hit.kind === "calc") return `<span class="calc-eq">=</span> ${escapeHtml(hit.title)}`;
+  if (hit.kind === "web") return escapeHtml(hit.key === "web" ? t("Search the web for “{q}”", { q: hit.title }) : t("Search {site} for “{q}”", { site: hit.subtitle, q: hit.title }));
+  if (hit.kind === "calc" || hit.kind === "convert") return `<span class="calc-eq">=</span> ${escapeHtml(hit.title)}`;
+  if (hit.kind === "widget") return escapeHtml(widgetTitle(hit));
+  if (hit.kind === "clip") return hit.image ? escapeHtml(t("Picture {size}", { size: hit.title })) : highlight(hit.title, input.value);
+  if (hit.kind === "script" && hit.args) return `${highlight(hit.title, input.value)} <span class="arg">${escapeHtml(hit.args)}</span>`;
   return highlight(hit.title, input.value);
 }
 
 function subtitle(hit) {
   if (armed?.key === hit.key) return `<span class="warn">${escapeHtml(t("Press Enter again to confirm"))}</span>`;
   if (hit.kind === "web") return escapeHtml(ENGINES[hit.subtitle] || hit.subtitle);
-  if (hit.kind === "calc") return escapeHtml(hit.subtitle);
+  if (hit.kind === "calc" || hit.kind === "convert") return escapeHtml(hit.subtitle);
+  if (hit.kind === "file") return escapeHtml(hit.args === "recent" ? t("Recently opened") : shortPath(hit.subtitle));
+  if (hit.kind === "script") return escapeHtml(hit.subtitle);
+  if (hit.kind === "widget") return escapeHtml(t({ timer: "Timer", note: "Notes", todo: "To-do", volume: "Volume", mute: "Volume" }[hit.target] || "Now playing"));
+  if (hit.kind === "clip") {
+    const parts = [ago(hit.at)];
+    if (hit.subtitle) parts.unshift(hit.subtitle);
+    if (hit.args) parts.push(t("{n} lines", { n: hit.args }));
+    return escapeHtml(parts.join(" · "));
+  }
   if (hit.kind === "window") return escapeHtml(hit.subtitle);
   if (hit.kind === "shortcut") return escapeHtml(hit.target);
   return "";
@@ -172,11 +221,15 @@ function subtitle(hit) {
 
 function tag(hit) {
   if (hit.kind === "app" && hit.running) return `<span class="tag is-running"><i></i>${escapeHtml(t("Running"))}</span>`;
+  if (hit.kind === "clip" && hit.running) return `<span class="tag is-pinned">${icon("pin")}${escapeHtml(t("Pinned"))}</span>`;
+  if (hit.kind === "file") return `<span class="tag">${escapeHtml(t(hit.glyph === "folder" ? "Folder" : "File"))}</span>`;
+  if (hit.kind === "widget") return `<span class="tag">${escapeHtml(t("Widget"))}</span>`;
   return `<span class="tag">${escapeHtml(t(KIND[hit.kind] || ""))}</span>`;
 }
 
 function iconHtml(hit) {
-  if (hit.kind === "calc") return `<span class="glyph is-calc">${icon("sparkle")}</span>`;
+  if (hit.kind === "calc" || hit.kind === "convert") return `<span class="glyph is-calc">${icon("sparkle")}</span>`;
+  if (hit.kind === "clip" && hit.image) return `<img class="thumb" alt="" draggable="false" src="${hit.image}" />`;
   const glyph = `<span class="glyph">${icon(hit.glyph || "apps")}</span>`;
   return hit.icon ? `<img alt="" draggable="false" data-icon="${escapeHtml(hit.icon)}" hidden />${glyph}` : glyph;
 }
@@ -200,9 +253,11 @@ function render() {
     </div>`;
   });
   if (!hits.length) {
-    html = input.value.trim()
+    html = input.value.trim() && modeOf(input.value) !== "Clipboard"
       ? `<div class="none">${icon("search")}<span>${escapeHtml(t("Nothing found"))}</span></div>`
-      : `<div class="none is-hello">${icon("sparkle")}<span>${escapeHtml(t("Type to search. = for sums, > for commands, w for windows, ? for the web."))}</span></div>`;
+      : modeOf(input.value) === "Clipboard"
+        ? `<div class="none">${icon("clipboard")}<span>${escapeHtml(t("Nothing copied yet"))}</span></div>`
+        : `<div class="none is-hello">${icon("sparkle")}<span>${escapeHtml(t("Type to search. = sums, > commands, w windows, f files, c clipboard, ? web."))}</span></div>`;
   }
   rowsEl.innerHTML = html;
 
@@ -290,11 +345,17 @@ function paintFoot() {
       command: "Run",
       shortcut: "Open",
       calc: "Copy",
+      convert: "Copy",
       web: "Search",
+      file: "Open",
+      script: "Run",
+      widget: "Run",
+      clip: config.palette.clipboard.paste ? "Paste" : "Copy",
     }[h.kind];
     parts.push(kbd(["↵"], t(main || "Open")));
     if (h.kind === "app" && h.running) parts.push(kbd(["⇧", "↵"], t("New window")));
-    if (h.kind === "app" || h.kind === "shortcut") parts.push(kbd(["Ctrl", "↵"], t("As administrator")));
+    if (h.kind === "clip" && config.palette.clipboard.paste) parts.push(kbd(["⇧", "↵"], t("Copy only")));
+    if (h.kind === "app" || h.kind === "shortcut" || h.kind === "script") parts.push(kbd(["Ctrl", "↵"], t("As administrator")));
     parts.push(kbd(["Ctrl", "K"], t("Actions")));
   }
   foot.innerHTML = `<span class="brand">${icon("sparkle")}Dynamic Launcher</span><span class="hints">${parts.join("")}</span>`;
@@ -329,8 +390,20 @@ async function pulse(i) {
 async function runHit(i, action = "open") {
   const hit = hits[i];
   if (!hit || closing) return;
-  if (hit.kind === "calc" || action === "copy") {
-    await copy(action === "copy" ? hit.path || hit.target || hit.title : hit.title);
+  if (hit.kind === "clip" && action === "new") action = "clipCopy";
+  if (hit.kind === "clip" && (action === "clipPin" || action === "clipDelete")) {
+    await call("palette_run", { hit, action: action === "clipPin" ? "pin" : "delete", query: input.value }).catch(() => {});
+    return search(true);
+  }
+  if (hit.kind === "widget" && ["timer", "note", "todo"].includes(hit.target)) {
+    addToWidget(hit);
+    await pulse(i);
+    toast(t({ timer: "Timer started", note: "Note added", todo: "To-do added" }[hit.target]));
+    await wait(420);
+    return close(true);
+  }
+  if (hit.kind === "calc" || hit.kind === "convert" || action === "copy") {
+    await copy(action === "copy" ? hit.path || hit.target || hit.title : hit.kind === "convert" ? hit.target : hit.title);
     toast(t("Copied"));
     await pulse(i);
     await wait(260);
@@ -361,11 +434,28 @@ async function runHit(i, action = "open") {
   armed = null;
   await pulse(i);
   const query = input.value;
-  await close(false, async () => {
+  // A clipboard entry goes back to the app that was in front, to paste.
+  const restore = hit.kind === "clip";
+  if (action === "clipCopy") action = "copy";
+  await close(restore, async () => {
     // Run first, then hide: hiding may close the window (when it isn't
     // kept ready), and the run must already be on its way.
     if (inTauri) call("palette_run", { hit, action, query }).catch((e) => call("log_message", { message: `launcher: ${e}` }).catch(() => {}));
   });
+}
+
+/** Timers, notes and to-dos live in the pages' storage; the dock sees
+ * the change at once (the same storage, shared by its windows). */
+function addToWidget(hit) {
+  const add = (key, item) => save(key, [...(load(key, []) || []), item]);
+  if (hit.target === "timer") {
+    const ms = Number(hit.args);
+    add("timers", { id: newId(), name: hit.title || formatDuration(ms), duration: ms, running: true, endsAt: Date.now() + ms, remainingMs: ms, done: false });
+  } else if (hit.target === "note") {
+    add("notes", { id: newId(), text: hit.title, updated: Date.now() });
+  } else {
+    add("todos", { id: newId(), text: hit.title, done: false });
+  }
 }
 
 async function pin(hit) {
@@ -408,6 +498,28 @@ function actionList(hit) {
       break;
     case "setting":
       add("open", "Open", "gear");
+      break;
+    case "file":
+      add("open", "Open", hit.glyph === "folder" ? "folder" : "file");
+      if (hit.glyph !== "folder") add("admin", "Run as administrator", "shield");
+      add("reveal", "Open file location", "folder");
+      add("copy", "Copy path", "clipboard");
+      break;
+    case "script":
+      add("open", "Run", "play");
+      add("admin", "Run as administrator", "shield");
+      break;
+    case "clip":
+      add("open", config.palette.clipboard.paste ? "Paste" : "Copy", "clipboard");
+      if (config.palette.clipboard.paste) add("clipCopy", "Copy only", "clipboard");
+      add("clipPin", hit.running ? "Unpin" : "Pin", hit.running ? "unpin" : "pin");
+      add("clipDelete", "Delete", "trash");
+      break;
+    case "convert":
+      add("open", "Copy", "clipboard");
+      break;
+    case "widget":
+      add("open", "Run", "play");
       break;
     case "command":
       add("open", "Run", "play");
@@ -458,14 +570,16 @@ actionsEl.addEventListener("click", (e) => {
 
 /* ---------- opening and closing ---------- */
 
-/** `from`: a point in this window to grow out of (the dock's button). */
-async function show(from) {
+/** `from`: a point in this window to grow out of (the dock's button).
+ * `text`: what to start with ("c " for the clipboard history). */
+async function show({ from, text } = {}) {
   open = true;
   closing = false;
   closeActions();
   armed = null;
   // A recent search comes back selected, an old one is cleared.
-  if (Date.now() - closedAt > 60_000) input.value = "";
+  if (text != null) input.value = text;
+  else if (Date.now() - closedAt > 60_000 || modeOf(input.value) === "Clipboard") input.value = "";
   panel.classList.remove("is-open", "is-closing", "from-dock");
   if (from && !reduced()) {
     const r = panel.getBoundingClientRect();
@@ -477,7 +591,8 @@ async function show(from) {
   void panel.offsetWidth;
   requestAnimationFrame(() => panel.classList.add("is-open"));
   input.focus();
-  input.select();
+  if (text != null) input.setSelectionRange(text.length, text.length);
+  else input.select();
   await search();
 }
 
@@ -614,7 +729,7 @@ async function boot() {
     if (open) search(true);
   });
   if (inTauri) {
-    on("palette://show", (from) => show(from));
+    on("palette://show", (p) => show(p || {}));
     on("palette://close", (restore) => close(restore !== false));
     on("palette://index", () => open && search(true));
     await call("palette_ready");
