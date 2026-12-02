@@ -87,6 +87,8 @@ pub struct Hotkeys {
     pub toggle_fps_overlay: String,
     /// Open or close Dynamic Launcher.
     pub open_launcher: String,
+    /// Open Dynamic Launcher on the clipboard history.
+    pub open_clipboard: String,
 }
 
 struct Store {

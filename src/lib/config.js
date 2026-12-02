@@ -269,6 +269,7 @@ export function defaults() {
       toggleFps: "Ctrl+Alt+F",
       toggleFpsOverlay: "Ctrl+Alt+O",
       openLauncher: "Alt+Space",
+      openClipboard: "",
     },
     // Dynamic Launcher (src/launcher, src-tauri/src/palette).
     palette: {
@@ -281,6 +282,34 @@ export function defaults() {
       calc: true,
       web: true,
       webEngine: "google",
+      units: true,
+      clipboard: {
+        enabled: true,
+        // Kept across restarts, encrypted for this Windows account.
+        persist: true,
+        // Enter pastes into the app you were in.
+        paste: true,
+        max: 200,
+        // Program names, separated by commas.
+        ignore: "",
+      },
+      files: {
+        enabled: true,
+        recent: true,
+        // Searched besides Desktop and Downloads.
+        folders: [],
+      },
+      // Your own commands: { name, command, shell: powershell|cmd|program, keepOpen }.
+      scripts: [],
+      // "yt cats" searches YouTube: { key, name, url with {q} }.
+      keywords: [
+        { key: "g", name: "Google", url: "https://www.google.com/search?q={q}" },
+        { key: "yt", name: "YouTube", url: "https://www.youtube.com/results?search_query={q}" },
+        { key: "gh", name: "GitHub", url: "https://github.com/search?q={q}" },
+        { key: "wiki", name: "Wikipedia", url: "https://en.wikipedia.org/w/index.php?search={q}" },
+        { key: "maps", name: "Google Maps", url: "https://www.google.com/maps/search/{q}" },
+        { key: "tr", name: "Google Translate", url: "https://translate.google.com/?sl=auto&tl=tr&text={q}" },
+      ],
     },
     look: {
       theme: "midnight",

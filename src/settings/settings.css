@@ -935,3 +935,41 @@ p.row-hint {
   gap: 8px;
   flex-wrap: wrap;
 }
+
+/* Dynamic Launcher's lists: your commands and search keywords. */
+.list-row.is-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.list-row.is-line .input {
+  flex: 1 1 120px;
+}
+
+.list-row.is-line .input.is-wide {
+  flex: 3 1 220px;
+}
+
+.list-row.is-line .input.is-key {
+  flex: 0 0 64px;
+}
+
+.list-row.is-line .select {
+  flex: 0 0 150px;
+  height: 28px;
+}
+
+.list-row.is-line .icon-btn {
+  flex: none;
+}
+
+.mini-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}

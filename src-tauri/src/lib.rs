@@ -266,8 +266,9 @@ fn apply_hotkeys(app: &AppHandle) {
         (&wanted.toggle_fps, "toggleFps"),
         (&wanted.toggle_fps_overlay, "toggleFpsOverlay"),
         (&wanted.open_launcher, "openLauncher"),
+        (&wanted.open_clipboard, "openClipboard"),
     ] {
-        if accel.trim().is_empty() || (action == "openLauncher" && !launcher) {
+        if accel.trim().is_empty() || ((action == "openLauncher" || action == "openClipboard") && !launcher) {
             continue;
         }
         let ok = match accel.parse::<Shortcut>() {
@@ -554,6 +555,11 @@ async fn palette_forget_all(app: AppHandle) {
     palette::forget_all(&app);
 }
 
+#[tauri::command]
+async fn palette_clipboard_clear() {
+    palette::clear_clipboard();
+}
+
 /* ---------------- tray ---------------- */
 
 struct TrayPauseItem(CheckMenuItem<Wry>);
@@ -667,6 +673,7 @@ pub fn run() {
                         Some("toggleFps") => return fps::toggle(),
                         Some("toggleFpsOverlay") => return fps::toggle_overlay(),
                         Some("openLauncher") => return palette::toggle(app, None),
+                        Some("openClipboard") => return palette::toggle_with(app, None, Some("c ")),
                         _ => {}
                     }
                     if let Some(action) = action {
@@ -728,7 +735,8 @@ pub fn run() {
             palette_ready,
             palette_status,
             palette_env,
-            palette_forget_all
+            palette_forget_all,
+            palette_clipboard_clear
         ])
         .setup(|app| {
             let handle = app.handle();
