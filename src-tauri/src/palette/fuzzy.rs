@@ -96,6 +96,16 @@ pub fn word_start(folded: &str, query: &str) -> Option<usize> {
 /// The query's letters appear in order. Letters at word starts and in runs
 /// score more; gaps cost.
 fn subsequence(query: &str, text: &str, folded: &str) -> Option<i32> {
+    // Cheap check first, without allocating: are the letters there in order?
+    let mut want = query.chars().filter(|c| *c != ' ').peekable();
+    for c in folded.chars() {
+        if want.peek() == Some(&c) {
+            want.next();
+        }
+    }
+    if want.peek().is_some() {
+        return None;
+    }
     let original: Vec<char> = text.chars().collect();
     let folded: Vec<char> = folded.chars().collect();
     if let Some(s) = initials(query, &original, &folded) {

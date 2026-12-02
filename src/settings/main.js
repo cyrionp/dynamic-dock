@@ -364,6 +364,65 @@ function launcher() {
       ${row(t("Calculator"), toggle("palette.calc"), t("Type a sum: 12*(3+4), 2^10, 200*15%, sqrt(2). Enter copies the answer."))}
       ${row(t("Web search"), toggle("palette.web"), t("The last row searches the web. Type ? for the web only."))}
       ${row(t("Search engine"), select("palette.webEngine", { google: "Google", bing: "Bing", duckduckgo: "DuckDuckGo", yandex: "Yandex" }))}
+      ${row(t("Unit converter"), toggle("palette.units"), t("10 km to mi, 72f c, 5 gb mb, 1,5 saat dakika. Enter copies the number."))}
+      ${row(t("Widget commands"), `<span class="row-hint">${t("With commands")}</span>`, t("timer 10m, note buy milk, todo pay rent, vol 30, mute, play, next."))}
+    </div>
+    <h3>${t("Files")}</h3>
+    <div class="card">
+      ${row(t("Search files"), toggle("palette.files.enabled"), t("Type f and a space for files only. Folders are watched, so new files show up at once."))}
+      ${row(t("Recently opened files"), toggle("palette.files.recent"))}
+      <div class="list-editor">
+        <div class="row-label">${t("Folders")}</div>
+        <div class="list-row"><span>${t("Desktop")}</span><small>${t("Always")}</small></div>
+        <div class="list-row"><span>${t("Downloads")}</span><small>${t("Always")}</small></div>
+        ${config.palette.files.folders
+          .map((f, i) => `<div class="list-row" data-folder="${i}"><span>${escapeHtml(baseName(f) || f)}</span><small>${escapeHtml(f)}</small><button class="icon-btn" data-folder-del>${icon("close")}</button></div>`)
+          .join("")}
+        <div class="list-add"><button class="ghost" data-folder-add>${icon("plus")} ${t("Add a folder")}</button></div>
+      </div>
+    </div>
+    <h3>${t("Clipboard history")}</h3>
+    <div class="card">
+      ${row(t("Keep a clipboard history"), toggle("palette.clipboard.enabled"), t("Type c and a space in the launcher. Copies that password managers mark as private are never kept."))}
+      ${hk("hotkeys.openClipboard", t("Shortcut"), t("Opens the launcher on the clipboard history. Win+V stays Windows' own."))}
+      ${row(t("Paste right away"), toggle("palette.clipboard.paste"), t("Enter pastes into the app you were in. Off: it only copies."))}
+      ${row(t("Keep it after a restart"), toggle("palette.clipboard.persist"), t("Saved encrypted, readable only by your Windows account."))}
+      ${row(t("How many to keep"), select("palette.clipboard.max", { 50: "50", 100: "100", 200: "200", 500: "500" }), t("Pinned entries always stay. At most 12 pictures."))}
+      ${row(t("Ignore these apps"), text("palette.clipboard.ignore", "KeePassXC.exe, 1Password.exe"), t("Program names, separated by commas."))}
+      ${row(t("Clear the history"), `<button class="ghost" data-clip-clear>${icon("trash")} ${t("Clear it")}</button>`, t("Pinned entries stay."))}
+    </div>
+    <h3>${t("Your commands")}</h3>
+    <div class="card">
+      <div class="list-editor">
+        <p class="row-hint">${t("Run anything by name. What you type after the name goes in place of {q}, or at the end.")}</p>
+        ${config.palette.scripts
+          .map(
+            (c, i) => `<div class="list-row is-line" data-script="${i}">
+            <input class="input" data-script-field="name" value="${escapeHtml(c.name || "")}" placeholder="${t("Name")}" />
+            <input class="input is-wide" data-script-field="command" value="${escapeHtml(c.command || "")}" placeholder="git -C C:\\code\\app pull" />
+            <select class="select" data-script-field="shell">${["powershell", "cmd", "program"].map((x) => `<option value="${x}" ${(c.shell || "powershell") === x ? "selected" : ""}>${t({ powershell: "PowerShell", cmd: "Command Prompt", program: "Program" }[x])}</option>`).join("")}</select>
+            <label class="mini-check" title="${t("Keep the window open")}"><input type="checkbox" data-script-field="keepOpen" ${c.keepOpen ? "checked" : ""} />${t("Keep open")}</label>
+            <button class="icon-btn" data-script-del>${icon("close")}</button></div>`
+          )
+          .join("")}
+        <div class="list-add"><button class="ghost" data-script-add>${icon("plus")} ${t("Add a command")}</button></div>
+      </div>
+    </div>
+    <h3>${t("Search keywords")}</h3>
+    <div class="card">
+      <div class="list-editor">
+        <p class="row-hint">${t("Type a keyword, a space and what to look for: yt lo-fi searches YouTube. {q} marks where the search goes.")}</p>
+        ${config.palette.keywords
+          .map(
+            (k, i) => `<div class="list-row is-line" data-kw="${i}">
+            <input class="input is-key" data-kw-field="key" value="${escapeHtml(k.key || "")}" placeholder="yt" />
+            <input class="input" data-kw-field="name" value="${escapeHtml(k.name || "")}" placeholder="${t("Name")}" />
+            <input class="input is-wide" data-kw-field="url" value="${escapeHtml(k.url || "")}" placeholder="https://…?q={q}" />
+            <button class="icon-btn" data-kw-del>${icon("close")}</button></div>`
+          )
+          .join("")}
+        <div class="list-add"><button class="ghost" data-kw-add>${icon("plus")} ${t("Add a keyword")}</button><button class="ghost" data-kw-reset>${icon("reset")} ${t("Default keywords")}</button></div>
+      </div>
     </div>
     <h3>${t("Speed and memory")}</h3>
     <div class="card">
@@ -387,6 +446,7 @@ function hotkeys() {
       ${hk("hotkeys.toggleFps", t("Start or stop the FPS counter"))}
       ${hk("hotkeys.toggleFpsOverlay", t("Show or hide the FPS counter on the screen"))}
       ${hk("hotkeys.openLauncher", t("Open Dynamic Launcher"))}
+      ${hk("hotkeys.openClipboard", t("Open the clipboard history"))}
     </div>`;
 }
 
@@ -670,6 +730,41 @@ app.addEventListener("click", async (e) => {
     config.hotkeys.openLauncher = d.launcherKey;
     return changed({ rerender: true });
   }
+  if ("folderAdd" in d) {
+    return pathPrompt(t("Add a folder"), (p) => {
+      if (!config.palette.files.folders.includes(p)) config.palette.files.folders.push(p);
+      changed({ rerender: true });
+    });
+  }
+  if ("folderDel" in d) {
+    config.palette.files.folders.splice(Number(el.closest("[data-folder]").dataset.folder), 1);
+    return changed({ rerender: true });
+  }
+  if ("clipClear" in d) {
+    if (!(await confirmBox(t("Clear the clipboard history? Pinned entries stay.")))) return;
+    await call("palette_clipboard_clear").catch(() => {});
+    return flash();
+  }
+  if ("scriptAdd" in d) {
+    config.palette.scripts.push({ name: "", command: "", shell: "powershell", keepOpen: true });
+    return changed({ rerender: true });
+  }
+  if ("scriptDel" in d) {
+    config.palette.scripts.splice(Number(el.closest("[data-script]").dataset.script), 1);
+    return changed({ rerender: true });
+  }
+  if ("kwAdd" in d) {
+    config.palette.keywords.push({ key: "", name: "", url: "" });
+    return changed({ rerender: true });
+  }
+  if ("kwDel" in d) {
+    config.palette.keywords.splice(Number(el.closest("[data-kw]").dataset.kw), 1);
+    return changed({ rerender: true });
+  }
+  if ("kwReset" in d) {
+    config.palette.keywords = defaults().palette.keywords;
+    return changed({ rerender: true });
+  }
   if ("launcherForget" in d) {
     if (!(await confirmBox(t("Forget which results you picked? The launcher starts learning again from scratch.")))) return;
     await call("palette_forget_all").catch(() => {});
@@ -719,6 +814,14 @@ app.addEventListener("input", (e) => {
     document.querySelector(`[data-bar-tab="${openBar}"]`).textContent = el.value;
     return changed();
   }
+  if (el.dataset.scriptField && el.type !== "checkbox" && el.tagName !== "SELECT") {
+    config.palette.scripts[Number(el.closest("[data-script]").dataset.script)][el.dataset.scriptField] = el.value;
+    return changed();
+  }
+  if (el.dataset.kwField) {
+    config.palette.keywords[Number(el.closest("[data-kw]").dataset.kw)][el.dataset.kwField] = el.value.trim();
+    return changed();
+  }
   if (el.dataset.entryField) {
     const found = findItem(el.closest("[data-uid]").dataset.uid);
     const i = Number(el.closest("[data-entry]").dataset.entry);
@@ -740,13 +843,19 @@ app.addEventListener("change", async (e) => {
     }
     return render();
   }
+  if (el.dataset.scriptField) {
+    config.palette.scripts[Number(el.closest("[data-script]").dataset.script)][el.dataset.scriptField] = el.type === "checkbox" ? el.checked : el.value;
+    return changed();
+  }
   if (!el.dataset.path) return;
   if (el.type === "checkbox") {
     setByPath(el.dataset.path, el.checked);
     return changed({ rerender: el.dataset.path.startsWith("@") || el.dataset.path === "cat.enabled" || el.dataset.path === "palette.enabled" });
   }
   if (el.tagName === "SELECT") {
-    setByPath(el.dataset.path, el.value);
+    // Number settings stay numbers ("How many to keep").
+    const cur = el.dataset.path.startsWith("@") ? undefined : get(el.dataset.path);
+    setByPath(el.dataset.path, typeof cur === "number" ? Number(el.value) : el.value);
     if (el.dataset.path === "lang") setLang(el.value);
     return changed({ rerender: true });
   }

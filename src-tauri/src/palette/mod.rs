@@ -10,7 +10,10 @@
 //! Start's apps (re-read in the background when the box opens and the list
 //! is a couple of minutes old), the open windows (from `tasks`), Windows
 //! settings pages and tools, dock and computer commands (`catalog`), the
-//! Shortcuts widget's entries, a calculator (`calc`) and a web search.
+//! Shortcuts widget's entries, a calculator (`calc`), a unit converter
+//! (`units`), commands for the dock's widgets (`intents`), the user's own
+//! commands and search keywords, files (`files`), the clipboard history
+//! (`clipboard`) and a web search.
 //! What the user picks is remembered (`frecency`) and ranks higher next
 //! time, especially for the same typed text.
 //!
@@ -18,8 +21,12 @@
 
 mod calc;
 mod catalog;
+pub mod clipboard;
+mod files;
 mod frecency;
 mod fuzzy;
+mod intents;
+mod units;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -29,9 +36,10 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use base64::Engine;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
-use crate::{apps, config, fps, log, shell, tasks};
+use crate::{apps, config, fps, log, media, shell, tasks, volume};
 use catalog::{Kind, BUILTINS};
 use frecency::History;
 
@@ -68,6 +76,13 @@ pub struct Settings {
     pub calc: bool,
     pub web: bool,
     pub web_engine: String,
+    pub units: bool,
+    pub clipboard: ClipSettings,
+    pub files: FileSettings,
+    /// The user's own commands.
+    pub scripts: Vec<Script>,
+    /// "yt cats" searches YouTube.
+    pub keywords: Vec<Keyword>,
 }
 
 impl Default for Settings {
@@ -81,8 +96,82 @@ impl Default for Settings {
             calc: true,
             web: true,
             web_engine: "google".into(),
+            units: true,
+            clipboard: ClipSettings::default(),
+            files: FileSettings::default(),
+            scripts: Vec::new(),
+            keywords: default_keywords(),
         }
     }
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ClipSettings {
+    pub enabled: bool,
+    /// Keep it across restarts, encrypted.
+    pub persist: bool,
+    /// Enter pastes into the app you were in (not only copies).
+    pub paste: bool,
+    pub max: usize,
+    /// Program names to ignore, separated by commas.
+    pub ignore: String,
+}
+
+impl Default for ClipSettings {
+    fn default() -> Self {
+        Self { enabled: true, persist: true, paste: true, max: 200, ignore: String::new() }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct FileSettings {
+    pub enabled: bool,
+    /// Windows' recently opened files.
+    pub recent: bool,
+    /// Folders searched besides Desktop and Downloads.
+    pub folders: Vec<String>,
+}
+
+impl Default for FileSettings {
+    fn default() -> Self {
+        Self { enabled: true, recent: true, folders: Vec::new() }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Script {
+    pub name: String,
+    pub command: String,
+    /// powershell, cmd or program.
+    pub shell: String,
+    /// Leave the console open afterwards, to read the output.
+    pub keep_open: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Keyword {
+    pub key: String,
+    pub name: String,
+    /// With {q} where the search goes.
+    pub url: String,
+}
+
+fn default_keywords() -> Vec<Keyword> {
+    [
+        ("g", "Google", "https://www.google.com/search?q={q}"),
+        ("yt", "YouTube", "https://www.youtube.com/results?search_query={q}"),
+        ("gh", "GitHub", "https://github.com/search?q={q}"),
+        ("wiki", "Wikipedia", "https://en.wikipedia.org/w/index.php?search={q}"),
+        ("maps", "Google Maps", "https://www.google.com/maps/search/{q}"),
+        ("tr", "Google Translate", "https://translate.google.com/?sl=auto&tl=tr&text={q}"),
+    ]
+    .into_iter()
+    .map(|(key, name, url)| Keyword { key: key.into(), name: name.into(), url: url.into() })
+    .collect()
 }
 
 pub fn settings() -> Settings {
@@ -117,6 +206,10 @@ pub struct Hit {
     /// "suggested" or "windows" in the empty box's lists.
     pub group: String,
     pub score: i32,
+    /// Clipboard entries: when copied (seconds since 1970).
+    pub at: u64,
+    /// Clipboard pictures: a small preview, as a data URL.
+    pub image: String,
 }
 
 /// A searchable thing, with its texts folded once up front.
@@ -398,8 +491,12 @@ pub fn query(app: &AppHandle, text: &str, lang: &str) -> Vec<Hit> {
     let run = running();
 
     // "=2+2" sums only, ">" commands and settings only, "w " open windows
-    // only, "?" a web search only.
-    let (mode, body) = if let Some(rest) = raw.strip_prefix('=') {
+    // only, "f " files only, "c " the clipboard history, "?" the web only.
+    let (mode, body) = if let Some(rest) = raw.strip_prefix("c ") {
+        ("clip", rest.trim())
+    } else if let Some(rest) = raw.strip_prefix("f ") {
+        ("files", rest.trim())
+    } else if let Some(rest) = raw.strip_prefix('=') {
         ("calc", rest.trim())
     } else if let Some(rest) = raw.strip_prefix('>') {
         ("commands", rest.trim())
@@ -415,6 +512,17 @@ pub fn query(app: &AppHandle, text: &str, lang: &str) -> Vec<Hit> {
 
     if q.is_empty() && mode == "all" {
         return suggestions(lang, &opts, &run);
+    }
+
+    if mode == "clip" {
+        if !opts.clipboard.enabled {
+            return Vec::new();
+        }
+        return clipboard::search(&q, 60).into_iter().map(clip_hit).collect();
+    }
+
+    if mode == "all" {
+        hits.extend(typed_hits(body, &q, &opts));
     }
 
     if opts.calc && (mode == "all" || mode == "calc") {
@@ -455,6 +563,46 @@ pub fn query(app: &AppHandle, text: &str, lang: &str) -> Vec<Hit> {
         });
     }
 
+    if opts.units && mode == "all" {
+        for (i, c) in units::convert(body).into_iter().enumerate() {
+            hits.push(Hit {
+                key: "convert".into(),
+                kind: "convert".into(),
+                title: c.answer,
+                subtitle: c.question,
+                target: units::format_number(c.value),
+                glyph: "sparkle".into(),
+                score: 4900 - i as i32,
+                ..Default::default()
+            });
+        }
+    }
+
+    if opts.files.enabled && ((mode == "all" && q.chars().count() >= 2) || (mode == "files" && !q.is_empty())) {
+        files::refresh();
+        let history = with_state(|s| s.history.take()).flatten().unwrap_or_default();
+        let now = now();
+        let limit = if mode == "files" { 40 } else { 6 };
+        for f in files::search(&q, limit) {
+            let key = format!("file:{}", f.path.to_lowercase());
+            let boost = history.boost(&key, &q, now);
+            hits.push(Hit {
+                score: f.score - if mode == "all" { 80 } else { 0 } + boost,
+                key,
+                kind: "file".into(),
+                title: f.name,
+                subtitle: if f.recent { String::new() } else { f.folder },
+                icon: f.path.clone(),
+                glyph: if f.is_dir { "folder".into() } else { "file".into() },
+                target: f.path.clone(),
+                path: f.path,
+                args: if f.recent { "recent".into() } else { String::new() },
+                ..Default::default()
+            });
+        }
+        with_state(|s| s.history = Some(history));
+    }
+
     if (opts.windows && mode == "all") || mode == "windows" {
         let history = with_state(|s| s.history.take()).flatten().unwrap_or_default();
         let now = now();
@@ -489,9 +637,106 @@ pub fn query(app: &AppHandle, text: &str, lang: &str) -> Vec<Hit> {
             ..Default::default()
         });
     }
+    if mode == "files" {
+        hits.retain(|h| h.kind == "file");
+    }
     let took = started.elapsed();
     if took > Duration::from_millis(30) {
         log::write(&format!("launcher: slow search ({} ms for {:?})", took.as_millis(), raw));
+    }
+    hits
+}
+
+fn clip_hit(c: clipboard::Clip) -> Hit {
+    let first = c.text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("").chars().take(200).collect::<String>();
+    let lines = c.text.lines().count();
+    Hit {
+        key: format!("clip:{}", c.id),
+        kind: "clip".into(),
+        title: if c.text.is_empty() { format!("{}×{}", c.width, c.height) } else { first },
+        subtitle: c.app.trim_end_matches(".exe").trim_end_matches(".EXE").to_string(),
+        glyph: if c.text.is_empty() { "palette".into() } else { "clipboard".into() },
+        target: c.id.to_string(),
+        args: if lines > 1 { lines.to_string() } else { String::new() },
+        running: c.pinned,
+        at: c.at,
+        image: c.thumb,
+        score: 0,
+        ..Default::default()
+    }
+}
+
+/// What the first words ask for: a search keyword ("yt cats"), one of the
+/// user's commands ("deploy staging"), or a widget command ("timer 10m").
+fn typed_hits(body: &str, q: &str, opts: &Settings) -> Vec<Hit> {
+    let mut hits = Vec::new();
+    let (head, rest) = match body.split_once(char::is_whitespace) {
+        Some((h, r)) => (h, r.trim()),
+        None => (body, ""),
+    };
+    let head_folded = fuzzy::fold(head);
+    for k in &opts.keywords {
+        if !k.key.is_empty() && !rest.is_empty() && fuzzy::fold(&k.key) == head_folded && k.url.contains("{q}") {
+            hits.push(Hit {
+                key: format!("kw:{}", k.key),
+                kind: "web".into(),
+                title: rest.to_string(),
+                subtitle: k.name.clone(),
+                glyph: "globe".into(),
+                target: k.url.replace("{q}", &encode(rest)),
+                score: 6000,
+                ..Default::default()
+            });
+        }
+    }
+    for sc in &opts.scripts {
+        if sc.name.trim().is_empty() || sc.command.trim().is_empty() {
+            continue;
+        }
+        let name = fuzzy::fold(sc.name.trim());
+        let (score, arg) = if q.strip_prefix(&name).is_some_and(|a| a.starts_with(" ")) {
+            // Typed past the name: the rest is its argument.
+            (5500, body.chars().skip(sc.name.trim().chars().count()).collect::<String>().trim().to_string())
+        } else if let Some(s) = fuzzy::score(q, sc.name.trim(), &name) {
+            (s + 60, String::new())
+        } else {
+            continue;
+        };
+        hits.push(Hit {
+            key: format!("script:{name}"),
+            kind: "script".into(),
+            title: sc.name.trim().to_string(),
+            subtitle: sc.command.clone(),
+            glyph: "terminal".into(),
+            target: sc.command.clone(),
+            args: arg,
+            path: if sc.keep_open { format!("{}+", sc.shell) } else { sc.shell.clone() },
+            score,
+            ..Default::default()
+        });
+    }
+    if opts.commands {
+        if let Some(i) = intents::parse(body) {
+            hits.push(Hit {
+                key: format!("widget:{}", i.what),
+                kind: "widget".into(),
+                title: i.text,
+                subtitle: i.what.to_string(),
+                glyph: match i.what {
+                    "timer" => "timer",
+                    "note" => "note",
+                    "todo" => "check",
+                    "volume" => "volume",
+                    "mute" => "mute",
+                    _ => "music",
+                }
+                .into(),
+                target: i.what.to_string(),
+                args: i.value,
+                score: 5800,
+                ..Default::default()
+            });
+        }
     }
     hits
 }
@@ -543,6 +788,31 @@ pub fn run(app: &AppHandle, hit: Hit, action: &str, query: &str) -> Result<(), S
         save_history();
         return Ok(());
     }
+    if hit.kind == "clip" {
+        let id: u64 = hit.target.parse().map_err(|_| "Unknown entry".to_string())?;
+        return match action {
+            "pin" => {
+                clipboard::pin(id);
+                Ok(())
+            }
+            "delete" => {
+                clipboard::remove(id);
+                Ok(())
+            }
+            _ => {
+                clipboard::restore(id)?;
+                if action == "open" && settings().clipboard.paste {
+                    // The box hides and the app before it gets the focus back
+                    // meanwhile; then paste into it.
+                    std::thread::spawn(|| {
+                        std::thread::sleep(Duration::from_millis(220));
+                        apps::paste();
+                    });
+                }
+                Ok(())
+            }
+        };
+    }
     let result = match (hit.kind.as_str(), action) {
         (_, "reveal") => {
             let path = if hit.path.is_empty() { &hit.target } else { &hit.path };
@@ -563,6 +833,16 @@ pub fn run(app: &AppHandle, hit: Hit, action: &str, query: &str) -> Result<(), S
         ("window", _) => tasks::act(hit.hwnd, "focus"),
         ("setting", _) | ("shortcut", _) => apps::launch(&hit.target, &hit.args, action == "admin"),
         ("web", _) => apps::launch(&hit.target, "", false),
+        ("file", _) => apps::launch(&hit.target, "", action == "admin"),
+        ("script", _) => run_script(&hit, action == "admin"),
+        ("widget", _) => match hit.target.as_str() {
+            "volume" => volume::change(hit.args.parse::<f32>().ok().map(|v| v / 100.0), None, Some(false)).map(|_| ()),
+            "mute" => volume::get().and_then(|v| volume::change(None, None, Some(!v.muted))).map(|_| ()),
+            "media" => media::control(&hit.args),
+            // Timers, notes and to-dos are added by the page itself.
+            _ => Ok(()),
+        },
+        ("convert", _) => Ok(()),
         ("command", _) => run_command(app, &hit.target),
         ("calc", _) => Ok(()),
         (kind, _) => Err(format!("Unknown result: {kind}")),
@@ -570,13 +850,36 @@ pub fn run(app: &AppHandle, hit: Hit, action: &str, query: &str) -> Result<(), S
     if let Err(e) = &result {
         log::write(&format!("launcher: {} {:?} failed: {e}", hit.kind, hit.title));
     }
-    if result.is_ok() && !matches!(hit.kind.as_str(), "calc" | "web") {
+    if result.is_ok() && !matches!(hit.kind.as_str(), "calc" | "web" | "convert" | "widget") {
         let q = fuzzy::fold(query.trim().trim_start_matches(['>', '=', '?']).trim());
         let now = now();
         with_state(|s| s.history.get_or_insert_with(History::default).record(&hit.key, &q, now));
         save_history();
     }
     result
+}
+
+/// One of the user's commands, with what was typed after its name.
+fn run_script(hit: &Hit, admin: bool) -> Result<(), String> {
+    let keep = hit.path.ends_with('+');
+    let shell = hit.path.trim_end_matches('+');
+    let mut cmd = hit.target.clone();
+    if cmd.contains("{q}") {
+        cmd = cmd.replace("{q}", &hit.args);
+    } else if !hit.args.is_empty() && shell != "program" {
+        cmd = format!("{cmd} {}", hit.args);
+    }
+    match shell {
+        "cmd" => apps::launch("cmd.exe", &format!("{} {cmd}", if keep { "/k" } else { "/c" }), admin),
+        "program" => apps::launch(&cmd, &hit.args, admin),
+        _ => {
+            // -EncodedCommand: no quoting to get wrong.
+            let utf16: Vec<u8> = cmd.encode_utf16().flat_map(|c| c.to_le_bytes()).collect();
+            let encoded = base64::engine::general_purpose::STANDARD.encode(utf16);
+            let args = format!("-NoProfile {}-EncodedCommand {encoded}", if keep { "-NoExit " } else { "" });
+            apps::launch("powershell.exe", &args, admin)
+        }
+    }
 }
 
 fn run_command(app: &AppHandle, id: &str) -> Result<(), String> {
@@ -606,6 +909,11 @@ fn run_command(app: &AppHandle, id: &str) -> Result<(), String> {
         }
         _ => Err(format!("Unknown command: {id}")),
     }
+}
+
+/// Empties the clipboard history but its pinned entries.
+pub fn clear_clipboard() {
+    clipboard::clear();
 }
 
 /// Forgets everything learned (Settings → Launcher).
@@ -661,6 +969,7 @@ static PENDING: Mutex<Option<Option<(f64, f64)>>> = Mutex::new(None);
 static SHOWN_AT: Mutex<Option<Instant>> = Mutex::new(None);
 static MAKING: AtomicBool = AtomicBool::new(false);
 static HOTKEY_OK: AtomicBool = AtomicBool::new(true);
+static START_TEXT: Mutex<Option<&'static str>> = Mutex::new(None);
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -693,6 +1002,16 @@ pub fn set_hotkey_ok(app: &AppHandle, ok: bool) {
 /// the launcher is off or shouldn't stay in memory.
 pub fn apply_settings(app: &AppHandle) {
     let s = settings();
+    clipboard::start(
+        app.path().app_config_dir().ok().map(|d| d.join("clipboard.dat")),
+        clipboard::Options {
+            enabled: s.enabled && s.clipboard.enabled,
+            persist: s.clipboard.persist,
+            max: s.clipboard.max,
+            ignore: s.clipboard.ignore.split([',', ';', '\n']).map(|x| x.trim().to_lowercase()).filter(|x| !x.is_empty()).collect(),
+        },
+    );
+    files::configure(if s.enabled && s.files.enabled { file_roots(&s.files) } else { Vec::new() });
     let window = app.get_webview_window(LABEL);
     if s.enabled && s.keep_ready {
         if window.is_none() {
@@ -703,6 +1022,44 @@ pub fn apply_settings(app: &AppHandle) {
             let _ = w.destroy();
         }
     }
+}
+
+/// Desktop, Downloads, the user's folders and Windows' Recent list.
+fn file_roots(f: &FileSettings) -> Vec<files::Root> {
+    let known = |guid: &str| -> Option<PathBuf> {
+        #[cfg(windows)]
+        {
+            apps::resolve_known_folder(&format!("{{{guid}}}")).map(PathBuf::from)
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = guid;
+            None
+        }
+    };
+    let mut roots: Vec<files::Root> = Vec::new();
+    let mut add = |path: PathBuf, recent: bool| {
+        if path.is_dir() && !roots.iter().any(|r| r.path == path) {
+            roots.push(files::Root { path, recent });
+        }
+    };
+    if let Some(p) = known("B4BFCC3A-DB2C-424C-B029-7FE99A87C641") {
+        add(p, false); // Desktop
+    }
+    if let Some(p) = known("374DE290-123F-4565-9164-39C4925E467B") {
+        add(p, false); // Downloads
+    }
+    for folder in &f.folders {
+        if !folder.trim().is_empty() {
+            add(PathBuf::from(folder.trim()), false);
+        }
+    }
+    if f.recent {
+        if let Some(p) = known("AE50C081-EBD2-438A-8655-8A092E34987A") {
+            add(p, true); // Recent
+        }
+    }
+    roots
 }
 
 /// Builds the window on a thread of its own (building one from the main
@@ -761,8 +1118,17 @@ pub fn page_ready(app: &AppHandle) {
 /// The hotkey or the dock's button: open the box, or close it when open.
 /// `origin` is a point on the screen (physical pixels) to grow from.
 pub fn toggle(app: &AppHandle, origin: Option<(f64, f64)>) {
+    toggle_with(app, origin, None);
+}
+
+/// Like `toggle`, opening with `text` already typed ("c " for the
+/// clipboard history's own hotkey).
+pub fn toggle_with(app: &AppHandle, origin: Option<(f64, f64)>, text: Option<&'static str>) {
     if !settings().enabled {
         return;
+    }
+    if let Ok(mut t) = START_TEXT.lock() {
+        *t = text;
     }
     match app.get_webview_window(LABEL) {
         Some(w) if w.is_visible().unwrap_or(false) => {
@@ -808,7 +1174,8 @@ fn show(app: &AppHandle, w: &WebviewWindow, origin: Option<(f64, f64)>) {
     if let Ok(mut t) = SHOWN_AT.lock() {
         *t = Some(Instant::now());
     }
-    let _ = app.emit_to(LABEL, SHOW_EVENT, from.map(|(x, y)| serde_json::json!({ "x": x, "y": y })));
+    let text = START_TEXT.lock().ok().and_then(|mut t| t.take());
+    let _ = app.emit_to(LABEL, SHOW_EVENT, serde_json::json!({ "from": from.map(|(x, y)| serde_json::json!({ "x": x, "y": y })), "text": text }));
     let _ = w.show();
     let _ = w.set_focus();
     bring_forward(w);
