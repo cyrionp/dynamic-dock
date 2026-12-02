@@ -59,6 +59,12 @@ JavaScript and CSS, so the whole app stays small and light on RAM and CPU.
   player, volume with output device switcher, CPU/RAM/disk stats, network,
   battery, recycle bin, power menu, stopwatch, countdown timers, notes, to-do,
   dock settings, bar switcher, separator and spacer.
+- **Background apps.** The tray widget lists the apps in the notification
+  area. Clicking one works as on the taskbar: left opens the app, right shows
+  the app's own menu (Open, Settings, Quit…). The dock keeps a hidden window
+  that sees the apps' tray calls and hands each one on to Explorer unchanged,
+  so it knows which window and message belong to each icon; nothing is read
+  from other programs' memory.
 - **FPS counter.** Start and stop it from its widget (or `Ctrl+Alt+F`); it
   updates once a second and goes back to zero when stopped. **Show on the
   screen** (or `Ctrl+Alt+O`) puts a small counter over a running game: drag

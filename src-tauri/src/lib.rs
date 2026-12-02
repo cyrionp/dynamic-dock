@@ -19,6 +19,7 @@ mod shell;
 mod system;
 mod taskband;
 mod tasks;
+mod tray_host;
 mod volume;
 
 use std::collections::{HashMap, HashSet};
@@ -381,6 +382,13 @@ async fn tray_apps() -> Vec<apps::TrayApp> {
     apps::tray_apps()
 }
 
+/// Clicks a background app's own tray icon (its menu on a right click).
+/// False when the dock doesn't know the icon; the dock then falls back.
+#[tauri::command]
+async fn tray_click(path: String, name: Option<String>, button: Option<String>) -> bool {
+    tray_host::click(&path, name.as_deref().unwrap_or(""), button.as_deref().unwrap_or("left"))
+}
+
 #[tauri::command]
 async fn recycle_bin() -> apps::RecycleBin {
     apps::recycle_bin()
@@ -711,6 +719,7 @@ pub fn run() {
             launch_app,
             shortcut,
             tray_apps,
+            tray_click,
             recycle_bin,
             empty_recycle_bin,
             power,
@@ -757,6 +766,7 @@ pub fn run() {
             tasks::init(handle);
             badges::init(handle);
             taskband::init(handle);
+            tray_host::init(handle);
             media::init(handle);
             audio::init(handle);
             system::init(handle);
