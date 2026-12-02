@@ -259,9 +259,22 @@ export const tray = {
                     }
                   });
                 }
+                // Clicks go to the app's own tray icon, as on the taskbar:
+                // left opens the app, right shows the app's own menu.
+                const trayClick = (button) =>
+                  inTauri ? call("tray_click", { path: a.path, name: a.name, button }).catch(() => false) : Promise.resolve(false);
                 btn.addEventListener("click", () => {
                   close();
-                  call("launch", { target: a.path }).catch(() => {});
+                  trayClick("left").then((done) => {
+                    if (!done) call("launch", { target: a.path }).catch(() => {});
+                  });
+                });
+                btn.addEventListener("contextmenu", (e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  trayClick("right").then((done) => {
+                    if (done) close();
+                  });
                 });
               });
               ctx.repositionPopup();

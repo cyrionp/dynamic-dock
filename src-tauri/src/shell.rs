@@ -103,7 +103,7 @@ mod imp {
         QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        EnumWindows, FindWindowW, GetClassNameW, GetForegroundWindow, GetWindowLongW, GetWindowRect,
+        EnumWindows, GetClassNameW, GetForegroundWindow, GetWindowLongW, GetWindowRect,
         GetWindowThreadProcessId, IsIconic, IsWindowVisible, IsZoomed, SetWindowPos, ShowWindow, GWL_STYLE,
         HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SW_HIDE, SW_SHOWNOACTIVATE,
         WM_APP, WS_CAPTION,
@@ -333,7 +333,8 @@ mod imp {
     /* ---------------- the Windows taskbar ---------------- */
 
     fn taskbar() -> Option<HWND> {
-        unsafe { FindWindowW(w!("Shell_TrayWnd"), PCWSTR::null()).ok() }.filter(|h| !h.is_invalid())
+        // Explorer's, not the dock's own stand-in (see tray_host).
+        crate::tray_host::explorer_tray()
     }
 
     fn class_of(hwnd: HWND) -> String {

@@ -44,7 +44,7 @@ mod imp {
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::UI::WindowsAndMessaging::{
         CopyIcon, CreateWindowExW, DefWindowProcW, DestroyIcon, DispatchMessageW, EnumWindows, FindWindowExW,
-        FindWindowW, GetMessageW, GetPropW, GetWindow, GetWindowThreadProcessId, IsWindow, IsWindowVisible,
+        GetMessageW, GetPropW, GetWindow, GetWindowThreadProcessId, IsWindow, IsWindowVisible,
         RegisterClassW, RegisterWindowMessageW, RemovePropW, SendNotifyMessageW, SetPropW, SetTimer, TranslateMessage,
         GW_OWNER, HICON, MSG, WINDOW_EX_STYLE, WM_TIMER, WM_USER, WNDCLASSW, WS_EX_TOOLWINDOW, WS_POPUP,
     };
@@ -67,7 +67,8 @@ mod imp {
     }
 
     fn tray() -> Option<HWND> {
-        unsafe { FindWindowW(w!("Shell_TrayWnd"), PCWSTR::null()).ok() }.filter(|h| !h.is_invalid())
+        // Explorer's, not the dock's own stand-in (see tray_host).
+        crate::tray_host::explorer_tray()
     }
 
     fn saved_path() -> Option<PathBuf> {
