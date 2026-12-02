@@ -227,6 +227,12 @@ pub fn enable_game_capture() -> Result<(), String> {
     imp::enable_game_capture()
 }
 
+/// `--join-performance-log-users <user>`: the elevated half of
+/// [`enable_game_capture`].
+pub fn join_performance_log_users(user: &str) -> Result<(), String> {
+    imp::join_performance_log_users(user)
+}
+
 #[cfg(not(windows))]
 mod imp {
     use super::Reading;
@@ -249,6 +255,10 @@ mod imp {
     pub fn enable_game_capture() -> Result<(), String> {
         Err("Windows only".into())
     }
+
+    pub fn join_performance_log_users(_user: &str) -> Result<(), String> {
+        Err("Windows only".into())
+    }
 }
 
 #[cfg(windows)]
@@ -265,7 +275,14 @@ mod imp {
     use windows::Win32::System::Threading::{
         OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
     };
-    use windows::Win32::UI::Shell::ShellExecuteW;
+    use windows::core::w;
+    use windows::Win32::Foundation::ERROR_MEMBER_IN_ALIAS;
+    use windows::Win32::NetworkManagement::NetManagement::{NetLocalGroupAddMembers, LOCALGROUP_MEMBERS_INFO_3};
+    use windows::Win32::Security::{
+        CreateWellKnownSid, LookupAccountSidW, WinBuiltinPerfLoggingUsersSid, PSID, SID_NAME_USE,
+    };
+    use windows::Win32::System::Threading::WaitForSingleObject;
+    use windows::Win32::UI::Shell::{ShellExecuteExW, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW};
     use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId, SW_HIDE};
 
     pub use etw::stop_stale_session;
@@ -385,32 +402,82 @@ mod imp {
         Some(info.cFrame)
     }
 
+    /// Starts the dock's own exe elevated (`--join-performance-log-users`),
+    /// which calls `NetLocalGroupAddMembers`. No script host: a hidden,
+    /// elevated PowerShell changing group membership is what malware does,
+    /// and antivirus treats it that way.
     pub fn enable_game_capture() -> Result<(), String> {
-        let user = match (std::env::var("USERDOMAIN"), std::env::var("USERNAME")) {
-            (Ok(d), Ok(u)) if !d.is_empty() => format!("{d}\\{u}"),
-            (_, Ok(u)) => u,
-            _ => return Err("unknown user".into()),
+        let user = current_user().ok_or("unknown user")?;
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        let file = HSTRING::from(exe.as_os_str());
+        let args = HSTRING::from(format!("--join-performance-log-users \"{user}\""));
+        let mut info = SHELLEXECUTEINFOW {
+            cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
+            fMask: SEE_MASK_NOCLOSEPROCESS,
+            lpVerb: w!("runas"),
+            lpFile: PCWSTR(file.as_ptr()),
+            lpParameters: PCWSTR(args.as_ptr()),
+            nShow: SW_HIDE.0,
+            ..Default::default()
         };
-        // S-1-5-32-559 is "Performance Log Users" in every Windows language.
-        let member = user.replace('\'', "''");
-        let args = format!(
-            "-NoProfile -NonInteractive -WindowStyle Hidden -Command \"Add-LocalGroupMember -SID 'S-1-5-32-559' -Member '{member}' -ErrorAction SilentlyContinue\""
-        );
-        let result = unsafe {
-            ShellExecuteW(
-                None,
-                &HSTRING::from("runas"),
-                &HSTRING::from("powershell.exe"),
-                &HSTRING::from(args),
+        unsafe { ShellExecuteExW(&mut info) }.map_err(|_| "cancelled".to_string())?;
+        if !info.hProcess.is_invalid() {
+            unsafe {
+                WaitForSingleObject(info.hProcess, 30_000);
+                let _ = CloseHandle(info.hProcess);
+            }
+        }
+        crate::log::write("fps: asked to join Performance Log Users");
+        Ok(())
+    }
+
+    /// `DOMAIN\user` of the signed-in user (taken before elevating, since an
+    /// administrator prompt may run as another account).
+    fn current_user() -> Option<String> {
+        match (std::env::var("USERDOMAIN"), std::env::var("USERNAME")) {
+            (Ok(d), Ok(u)) if !d.is_empty() && !u.is_empty() => Some(format!("{d}\\{u}")),
+            (_, Ok(u)) if !u.is_empty() => Some(u),
+            _ => None,
+        }
+    }
+
+    /// Runs in the elevated helper: adds `user` to *Performance Log Users*
+    /// (S-1-5-32-559), looked up by SID so it works in every language.
+    pub fn join_performance_log_users(user: &str) -> Result<(), String> {
+        unsafe {
+            let mut sid = [0u8; 68]; // SECURITY_MAX_SID_SIZE
+            let mut size = sid.len() as u32;
+            let psid = PSID(sid.as_mut_ptr().cast());
+            CreateWellKnownSid(WinBuiltinPerfLoggingUsersSid, None, Some(psid), &mut size).map_err(|e| e.message())?;
+            let mut name = [0u16; 256];
+            let mut domain = [0u16; 256];
+            let (mut name_len, mut domain_len) = (name.len() as u32, domain.len() as u32);
+            let mut kind = SID_NAME_USE::default();
+            LookupAccountSidW(
                 PCWSTR::null(),
-                SW_HIDE,
+                psid,
+                Some(PWSTR(name.as_mut_ptr())),
+                &mut name_len,
+                Some(PWSTR(domain.as_mut_ptr())),
+                &mut domain_len,
+                &mut kind,
             )
-        };
-        if result.0 as isize > 32 {
-            crate::log::write("fps: asked to join Performance Log Users");
-            Ok(())
-        } else {
-            Err("cancelled".into())
+            .map_err(|e| e.message())?;
+            let mut member: Vec<u16> = user.encode_utf16().chain(Some(0)).collect();
+            let info = LOCALGROUP_MEMBERS_INFO_3 { lgrmi3_domainandname: PWSTR(member.as_mut_ptr()) };
+            let status = NetLocalGroupAddMembers(
+                PCWSTR::null(),
+                PCWSTR(name.as_ptr()),
+                3,
+                (&info as *const LOCALGROUP_MEMBERS_INFO_3).cast(),
+                1,
+            );
+            // 1378: already a member.
+            if status == 0 || status == ERROR_MEMBER_IN_ALIAS.0 {
+                Ok(())
+            } else {
+                Err(format!("NetLocalGroupAddMembers failed: {status}"))
+            }
         }
     }
 }

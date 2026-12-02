@@ -41,6 +41,15 @@ pub fn watchdog(pid: u32) {
     shell::watchdog(pid);
 }
 
+/// `--join-performance-log-users <user>`: the elevated helper the FPS
+/// counter's "game capture" switch starts (see `fps::enable_game_capture`).
+pub fn join_performance_log_users(user: &str) {
+    match fps::join_performance_log_users(user) {
+        Ok(()) => log::write("fps: joined Performance Log Users"),
+        Err(e) => log::write(&format!("fps: couldn't join Performance Log Users: {e}")),
+    }
+}
+
 /// `--restore-taskbar`: put the Windows taskbar back and quit.
 pub fn restore_taskbar_now() {
     shell::restore_command();

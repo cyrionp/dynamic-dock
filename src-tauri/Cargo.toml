@@ -36,6 +36,7 @@ windows = { version = "0.62", features = [
   "Win32_Media_Audio_Endpoints",
   "Win32_System_Com",
   "Win32_System_Com_StructuredStorage",
+  "Win32_System_Ole",
   # Dynamic Launcher: clipboard history (kept encrypted with DPAPI) and
   # watching folders for file search.
   "Win32_System_DataExchange",
@@ -62,6 +63,8 @@ windows = { version = "0.62", features = [
   "Win32_System_Shutdown",
   "Win32_System_SystemInformation",
   "Win32_System_Threading",
+  "Win32_Security",
+  "Win32_NetworkManagement_NetManagement",
   "Win32_UI_HiDpi",
   "Win32_UI_Input_KeyboardAndMouse",
   "Win32_UI_Shell",
