@@ -46,7 +46,9 @@
     ],
     "category": "Utility",
     "shortDescription": "A dock that replaces the Windows 11 taskbar",
-    "copyright": "MIT OR Apache-2.0",
+    "publisher": "cyrionp",
+    "copyright": "Copyright © 2026 cyrionp. MIT OR Apache-2.0",
+    "longDescription": "An open source dock that replaces the Windows 11 taskbar: app launcher, widgets and window previews.",
     "windows": {
       "nsis": {
         "installMode": "currentUser"

@@ -12,6 +12,14 @@ fn main() {
         }
         return;
     }
+    // `dynamic-dock --join-performance-log-users <user>`: started elevated
+    // by the FPS counter's settings to let the user read games' frame events.
+    if let Some(i) = args.iter().position(|a| a == "--join-performance-log-users") {
+        if let Some(user) = args.get(i + 1) {
+            dynamic_dock_lib::join_performance_log_users(user);
+        }
+        return;
+    }
     // `dynamic-dock --restore-taskbar`: puts the Windows taskbar back and
     // exits, for the Start menu shortcut and for emergencies.
     if args.iter().any(|a| a == "--restore-taskbar") {
