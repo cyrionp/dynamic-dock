@@ -92,9 +92,7 @@ pub fn update(force: bool) -> bool {
     }
     touch_update_stamp();
     let mut cmd = hidden(Command::new(&exe));
-    if legacy() {
-        cmd.arg("--legacy-server-connect");
-    }
+    quirk_args(&mut cmd);
     let Ok(out) = cmd.args(["-U", "--update-to", "stable"]).output() else {
         return false;
     };
@@ -114,7 +112,7 @@ pub fn version() -> String {
 /// Removes both programs (Settings → "Remove the helpers").
 pub fn uninstall() {
     if let Some(d) = dir() {
-        for f in ["yt-dlp.exe", "deno.exe", "yt-dlp.stamp", "legacy-tls", "deno.zip", "yt-dlp.exe.part"] {
+        for f in ["yt-dlp.exe", "deno.exe", "yt-dlp.stamp", "legacy-tls", "system-certs", "deno.zip", "yt-dlp.exe.part"] {
             let _ = std::fs::remove_file(d.join(f));
         }
     }
@@ -138,43 +136,83 @@ fn update_due() -> bool {
         .map_or(true, |age| age >= UPDATE_EVERY)
 }
 
-/* ---------------- old TLS servers ---------------- */
+/* ---------------- HTTPS scanning (antivirus, company proxies) ---------------- */
 
 // Some antivirus programs (Trend Micro, for one) and company proxies look
-// into HTTPS traffic through a proxy that still uses TLS renegotiation,
-// which Python's OpenSSL refuses (UNSAFE_LEGACY_RENEGOTIATION_DISABLED).
-// When yt-dlp says so, it is run with --legacy-server-connect from then on
-// (remembered in a small marker file next to it).
+// into HTTPS traffic: they answer with their own certificate, signed by a
+// root they add to Windows' certificate store, and sometimes still use TLS
+// renegotiation. yt-dlp ships its own list of roots (certifi) and Python's
+// OpenSSL refuses renegotiation, so it fails where browsers work. When
+// yt-dlp reports one of these errors, it is run from then on with
+//
+// - `--compat-options no-certifi`: trust Windows' own certificate store
+//   (certificates are still checked, against the roots Windows trusts);
+// - `--legacy-server-connect`: allow the old renegotiation.
+//
+// Each is remembered in a small marker file next to yt-dlp.
 
-fn legacy_marker() -> Option<PathBuf> {
-    dir().map(|d| d.join("legacy-tls"))
+#[derive(Clone, Copy)]
+enum Quirk {
+    LegacyTls,
+    SystemCerts,
 }
 
-fn legacy() -> bool {
-    legacy_marker().is_some_and(|p| p.is_file())
-}
+impl Quirk {
+    const ALL: [Quirk; 2] = [Quirk::LegacyTls, Quirk::SystemCerts];
 
-fn needs_legacy(stderr: &[u8]) -> bool {
-    let text = String::from_utf8_lossy(stderr);
-    text.contains("UNSAFE_LEGACY_RENEGOTIATION_DISABLED") || text.contains("--legacy-server-connect")
-}
-
-/// True when this is the first time the error showed up: retry then.
-fn switch_to_legacy(stderr: &[u8]) -> bool {
-    if legacy() || !needs_legacy(stderr) {
-        return false;
+    fn marker(self) -> Option<PathBuf> {
+        let name = match self {
+            Quirk::LegacyTls => "legacy-tls",
+            Quirk::SystemCerts => "system-certs",
+        };
+        dir().map(|d| d.join(name))
     }
-    crate::log::write("youtube: the connection needs legacy TLS renegotiation (an antivirus or proxy looks into HTTPS); using --legacy-server-connect");
-    legacy_marker().is_some_and(|p| std::fs::write(p, b"").is_ok())
+
+    fn on(self) -> bool {
+        self.marker().is_some_and(|p| p.is_file())
+    }
+
+    fn args(self) -> &'static [&'static str] {
+        match self {
+            Quirk::LegacyTls => &["--legacy-server-connect"],
+            Quirk::SystemCerts => &["--compat-options", "no-certifi"],
+        }
+    }
+
+    fn spotted(self, stderr: &str) -> bool {
+        match self {
+            Quirk::LegacyTls => stderr.contains("UNSAFE_LEGACY_RENEGOTIATION_DISABLED") || stderr.contains("--legacy-server-connect"),
+            Quirk::SystemCerts => stderr.contains("CERTIFICATE_VERIFY_FAILED") && stderr.contains("unable to get local issuer certificate"),
+        }
+    }
 }
 
-/// yt-dlp with the JavaScript runtime and, when needed, old TLS allowed.
+/// True when the error asks for a setting that wasn't on yet: retry then.
+fn adapt_to(stderr: &[u8]) -> bool {
+    let text = String::from_utf8_lossy(stderr);
+    let mut changed = false;
+    for q in Quirk::ALL {
+        if !q.on() && q.spotted(&text) {
+            crate::log::write(&format!("youtube: HTTPS is being scanned (antivirus or proxy); yt-dlp now runs with {}", q.args().join(" ")));
+            changed |= q.marker().is_some_and(|p| std::fs::write(p, b"").is_ok());
+        }
+    }
+    changed
+}
+
+fn quirk_args(cmd: &mut Command) {
+    for q in Quirk::ALL {
+        if q.on() {
+            cmd.args(q.args());
+        }
+    }
+}
+
+/// yt-dlp with the JavaScript runtime and whatever the network needs.
 fn ytdlp_command(exe: &Path) -> Command {
     let mut cmd = hidden(Command::new(exe));
     cmd.arg("--js-runtimes").arg(format!("deno:{}", deno().unwrap_or_default().display()));
-    if legacy() {
-        cmd.arg("--legacy-server-connect");
-    }
+    quirk_args(&mut cmd);
     cmd
 }
 
@@ -241,13 +279,13 @@ pub fn resolve(url: &str) -> Result<Resolved, String> {
         .stderr(std::process::Stdio::piped());
     let child = cmd.spawn().map_err(|e| format!("yt-dlp: {e}"))?;
     let out = wait_with_timeout(child, RESOLVE_TIMEOUT)?;
-    if !out.status.success() && switch_to_legacy(&out.stderr) {
+    if !out.status.success() && adapt_to(&out.stderr) {
         return resolve(url);
     }
     if !out.status.success() {
         let err = String::from_utf8_lossy(&out.stderr);
         let line = err.lines().rev().find(|l| l.contains("ERROR")).unwrap_or(err.lines().last().unwrap_or("")).trim();
-        return Err(line.trim_start_matches("ERROR:").trim().chars().take(300).collect());
+        return Err(line.trim_start_matches("ERROR:").trim().chars().take(2000).collect());
     }
     let info: Info = serde_json::from_slice(&out.stdout).map_err(|e| format!("yt-dlp's answer: {e}"))?;
     let stream = info.url.filter(|u| u.starts_with("http")).ok_or("No audio stream found")?;
@@ -285,7 +323,7 @@ pub fn download_audio(id: &str) -> Result<PathBuf, String> {
         .stderr(std::process::Stdio::piped());
     let child = cmd.spawn().map_err(|e| format!("yt-dlp: {e}"))?;
     let out = wait_with_timeout(child, Duration::from_secs(15 * 60))?;
-    if !out.status.success() && switch_to_legacy(&out.stderr) {
+    if !out.status.success() && adapt_to(&out.stderr) {
         return download_audio(id);
     }
     let path = String::from_utf8_lossy(&out.stdout).lines().map(str::trim).rfind(|l| !l.is_empty()).map(PathBuf::from);
@@ -432,9 +470,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn spots_the_legacy_tls_error() {
-        assert!(needs_legacy(b"ERROR: [youtube] x: Unable to download API page: [SSL: UNSAFE_LEGACY_RENEGOTIATION_DISABLED] unsafe legacy renegotiation disabled (_ssl.c:1000) (caused by ...); Try using --legacy-server-connect"));
-        assert!(!needs_legacy(b"ERROR: [youtube] x: Video unavailable"));
+    fn spots_https_scanning_errors() {
+        let legacy = "ERROR: [youtube] x: Unable to download API page: [SSL: UNSAFE_LEGACY_RENEGOTIATION_DISABLED] unsafe legacy renegotiation disabled (_ssl.c:1000); Try using --legacy-server-connect";
+        let cert = "ERROR: [youtube] x: Unable to download API page: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1085)";
+        assert!(Quirk::LegacyTls.spotted(legacy) && !Quirk::SystemCerts.spotted(legacy));
+        assert!(Quirk::SystemCerts.spotted(cert) && !Quirk::LegacyTls.spotted(cert));
+        assert!(!Quirk::SystemCerts.spotted("ERROR: [youtube] x: Video unavailable"));
     }
 
     #[test]

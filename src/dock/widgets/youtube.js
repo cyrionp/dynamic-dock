@@ -201,7 +201,11 @@ function openPanel(anchor, ctx, opts) {
         }</small></div>
           <form class="row-form yt-form"><input class="input yt-link" placeholder="${t("Paste a YouTube link")}" spellcheck="false" />
           <button class="btn-primary" type="submit">${icon("play")}</button></form>
-          ${y.error ? `<p class="hint is-error">${escapeHtml(t(y.error))}</p>` : ""}
+          ${
+            y.error
+              ? `<div class="yt-error"><p class="hint is-error">${escapeHtml(t(y.error))}</p><button class="chip-btn" data-copy-error>${icon("clipboard")} ${t("Copy")}</button></div>`
+              : ""
+          }
           ${toolsHtml()}
           ${nowHtml()}
           ${recentHtml()}`;
@@ -251,6 +255,11 @@ function openPanel(anchor, ctx, opts) {
       });
       body.addEventListener("click", (e) => {
         if (e.target.closest("[data-settings]")) return run("open_settings");
+        const copy = e.target.closest("[data-copy-error]");
+        if (copy) {
+          navigator.clipboard?.writeText(y.error).then(() => (copy.lastChild.textContent = ` ${t("Copied")}`)).catch(() => {});
+          return;
+        }
         const act = e.target.closest("[data-act]");
         if (act) return run("youtube_control", { action: act.dataset.act });
         const jump = e.target.closest("[data-skip]");

@@ -1752,6 +1752,35 @@ body.is-demo {
   fill: currentColor;
 }
 
+.yt-error {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  margin: 0 0 8px;
+}
+
+/* The whole message, readable and selectable, however long. */
+.yt-error .hint {
+  margin: 0;
+  max-height: 96px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  user-select: text;
+  cursor: text;
+}
+
+.yt-error .chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+}
+
+.yt-error .chip-btn .ic {
+  width: 12px;
+  height: 12px;
+}
+
 .yt-engine {
   color: var(--muted);
   font-weight: 400;
