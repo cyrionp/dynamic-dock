@@ -885,7 +885,8 @@ impl Worker {
     /// Notes where the current video is, in the list of recent ones.
     fn remember(&mut self, save: bool) {
         let Some(track) = self.state.track.as_ref() else { return };
-        if track.id.is_empty() || track.live || (track.title.is_empty() && self.state.loading) {
+        // Nothing to remember before yt-dlp or the page gave a title.
+        if track.id.is_empty() || track.live || track.title.is_empty() {
             return;
         }
         let entry = Recent {
@@ -980,7 +981,7 @@ fn load_recent(app: &AppHandle) -> Vec<Recent> {
         .and_then(|p| std::fs::read(p).ok())
         .and_then(|b| serde_json::from_slice::<Vec<Recent>>(&b).ok())
         .map(|mut v| {
-            v.retain(|r| video_id(&r.id).as_deref() == Some(r.id.as_str()));
+            v.retain(|r| video_id(&r.id).as_deref() == Some(r.id.as_str()) && !r.title.is_empty());
             v.truncate(MAX_RECENT);
             v
         })
