@@ -1,0 +1,34 @@
+/* ==========================================================================
+   Background pictures (background.js). Over the theme colour
+   (.pill::before), under the live effects (.fx) and the icons. Nothing here
+   animates: the picture is drawn once and kept.
+   ========================================================================== */
+
+.bgi {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+
+.bgi > i {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+/* One picture across the three islands: as wide as the bar, slid so each
+   island shows its own part. */
+.bgi-img.is-span {
+  right: auto;
+  left: var(--bgi-left, 0);
+  width: var(--bgi-width, 100%);
+}
+
+/* Text and icons stay readable on a busy picture. */
+:root[data-bgi="true"]:not([data-light="true"]) .pill {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}

@@ -1104,3 +1104,201 @@ p.row-hint {
     animation: none !important;
   }
 }
+
+/* ---------- background picture ---------- */
+
+/* The little dock at the top: drawn like the real one (dock/background.css). */
+.bgp {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  align-items: center;
+  padding: 22px 18px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: linear-gradient(135deg, #3a4a6b, #6b4a6b 55%, #2d4a5a);
+}
+
+.bgp-pill {
+  position: relative;
+  isolation: isolate;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border-radius: var(--pr);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+}
+
+.bgp-pill::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  border-radius: inherit;
+  background: var(--pb);
+  opacity: var(--po);
+}
+
+.bgp.is-one .bgp-pill {
+  flex: 1;
+  justify-content: center;
+}
+
+.bgp-ic {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+.bgp-pill[data-zone="center"] .bgp-ic:nth-child(3n + 2) {
+  background: #7c9cff;
+}
+
+.bgp-pill[data-zone="center"] .bgp-ic:nth-child(3n + 3) {
+  background: #ff8a5c;
+}
+
+.bgp .bgi {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.bgp .bgi > i {
+  position: absolute;
+  inset: 0;
+}
+
+.bgp .bgi-img.is-span {
+  right: auto;
+  left: var(--bgi-left, 0);
+  width: var(--bgi-width, 100%);
+}
+
+.bg-parts {
+  margin-top: 4px;
+}
+
+.bg-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 10px;
+  padding: 6px;
+  margin: -6px;
+  border-radius: 14px;
+  border: 2px dashed transparent;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.bg-grid.is-drop {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.bg-card {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  padding: 6px 6px 8px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  text-align: left;
+  transition: transform 0.25s var(--spring), border-color 0.15s, box-shadow 0.2s;
+}
+
+.bg-card:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.bg-card:disabled {
+  opacity: 0.5;
+}
+
+.bg-card.is-on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.bg-card small {
+  padding: 0 2px;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bg-card.is-on small {
+  color: var(--fg);
+}
+
+.bg-thumb {
+  height: 46px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  background: var(--card2) center / cover no-repeat;
+}
+
+.bg-thumb.is-tile {
+  background-size: auto 50%;
+  background-repeat: repeat;
+}
+
+.bg-thumb svg {
+  width: 20px;
+  height: 20px;
+}
+
+.bg-add .bg-thumb {
+  border: 1px dashed color-mix(in srgb, var(--fg) 25%, transparent);
+  background: none;
+}
+
+.bg-add.is-busy .bg-thumb svg {
+  animation: bg-spin 1s linear infinite;
+}
+
+@keyframes bg-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.bg-del {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.bg-del svg {
+  width: 12px;
+  height: 12px;
+}
+
+.bg-card:hover .bg-del {
+  opacity: 1;
+}
+
+.bg-del:hover {
+  background: var(--danger);
+}

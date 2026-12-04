@@ -95,6 +95,16 @@ JavaScript and CSS, so the whole app stays small and light on RAM and CPU.
   theme: Neon Night, Aurora, Winter, Calm or Cyberpunk. They only animate
   `transform` and `opacity` (run by the GPU compositor) and stop while the
   dock is hidden or a full-screen app is in front.
+- **Background pictures.** One picture for the whole dock (running across
+  the three islands, or whole in each) or a different one for each part.
+  13 built-in pictures and patterns (mountains, ocean, starry night,
+  synthwave, carbon, hexagons…), your own pictures (pick, drag in, or take
+  your wallpaper) and controls for fit (fill, fit, stretch, tile, actual
+  size), position, zoom, opacity, blur, darken/lighten, saturation and tint.
+  Your pictures are shrunk to at most 1920 × 1080 WebP once, when added, and
+  kept in the app's data folder; the dock decodes each once and draws it
+  under the live effects, with no animation or timers.
+  In **Settings → Background picture**.
 - **Looks.** 13 themes (including one that follows the Windows accent and
   light/dark mode), three bar styles (split pills, floating, full width),
   blur, radius, size, magnification on hover, animation speed and custom CSS.
