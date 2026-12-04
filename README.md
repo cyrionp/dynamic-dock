@@ -84,7 +84,18 @@ JavaScript and CSS, so the whole app stays small and light on RAM and CPU.
   sound files), gets tired when the processor is busy, worries about a low
   battery and dances to music. Every part has its own switch in
   **Settings → Cat**; right-click it or press `Ctrl+Alt+K` to hide it.
-- **Looks.** 11 themes (including one that follows the Windows accent and
+- **Live effects.** Flowing gradient, aurora, floating particles (dust,
+  stars, snow, leaves), shimmer, a glow that breathes with your wallpaper's
+  colour, a spinning neon or RGB edge, a breathing glow, an edge in the
+  active app's colour, floating icons, pulsing running dots, a jump or shake
+  on new notifications, a wave from the pointer, an equalizer while music
+  plays, a tint by the time of day, live weather (rain, snow, clouds,
+  lightning, sun) and an edge that turns red as the processor gets busy.
+  Each has its own switch in **Settings → Live effects**, or pick an animated
+  theme: Neon Night, Aurora, Winter, Calm or Cyberpunk. They only animate
+  `transform` and `opacity` (run by the GPU compositor) and stop while the
+  dock is hidden or a full-screen app is in front.
+- **Looks.** 13 themes (including one that follows the Windows accent and
   light/dark mode), three bar styles (split pills, floating, full width),
   blur, radius, size, magnification on hover, animation speed and custom CSS.
 - **Behaviour.** Auto-hide (off, smart: hide when a window touches the dock,

@@ -21,6 +21,7 @@ mod taskband;
 mod tasks;
 mod tray_host;
 mod volume;
+mod wallpaper;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -409,6 +410,13 @@ fn set_stats_interval(ms: u32) {
     system::set_interval(ms);
 }
 
+/// The wallpaper for the dock's effects; the picture only when it changed
+/// since `since`.
+#[tauri::command]
+async fn wallpaper_image(since: Option<String>) -> Option<wallpaper::Wallpaper> {
+    wallpaper::read(since.as_deref().unwrap_or(""))
+}
+
 #[tauri::command]
 fn media_state() -> media::MediaState {
     media::snapshot()
@@ -724,6 +732,7 @@ pub fn run() {
             empty_recycle_bin,
             power,
             set_stats_interval,
+            wallpaper_image,
             media_state,
             media_control,
             media_seek,

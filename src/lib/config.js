@@ -4,6 +4,7 @@
 // (and reads `shell` and `hotkeys` itself).
 
 import { call, on, inTauri } from "./tauri.js";
+import { EFFECTS_OFF } from "./effects.js";
 
 export const MAX_BARS = 3;
 export const ZONES = ["left", "center", "right"];
@@ -338,6 +339,25 @@ export function defaults() {
       speed: 1,
       hover: "lift",
       reduce: false,
+    },
+    // Live effects (dock/effects.js): each on its own, or a set of them
+    // from an animated theme (lib/effects.js). They stop while the dock is
+    // hidden or a full-screen app is in front.
+    effects: {
+      enabled: true,
+      // always, or only while the pointer is on the dock.
+      when: "always",
+      speed: 1,
+      strength: 1,
+      // How many particles: 0.5 few … 2 many.
+      amount: 1,
+      // Weather effect: this city, else the Weather widget's.
+      weatherCity: "",
+      // What the edge colour follows: cpu, ram or both.
+      loadSource: "cpu",
+      ...EFFECTS_OFF,
+      pulse: true,
+      notify: "bounce",
     },
     behavior: {
       wheelSwitch: true,
