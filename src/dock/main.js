@@ -15,6 +15,7 @@ import { pinFromTaskbar } from "./widgets/apps.js";
 import { env as envSource } from "./data.js";
 import { createCat } from "./cat.js";
 import { createEffects } from "./effects.js";
+import { createBackground } from "./background.js";
 import { checkOnLaunch, onUpdate, installUpdate, readVersion } from "../lib/updates.js";
 import {
   openPopup,
@@ -46,6 +47,7 @@ let magnifyPaused = false;
 let cat = null; // the dock cat, on the main screen's dock
 
 const effects = createEffects({ root, dock });
+const background = createBackground({ root, dock });
 
 if (!inTauri) document.body.classList.add("is-demo");
 
@@ -65,6 +67,7 @@ function applyConfig() {
   root.dataset.switch = motion.switchStyle;
   customCss.textContent = look.customCss || "";
   effects.update(config, root.dataset.reduce === "true");
+  background.update(config);
   setPlacement({ top: shell.position === "top" });
   setTooltips(behavior.tooltips);
   call("set_tray_labels", {
@@ -175,6 +178,8 @@ function buildBar(i, out) {
   if (last) last.insertAdjacentHTML("beforeend", dotsHtml());
   else el.innerHTML = `<div class="slot slot-center"><div class="pill">${dotsHtml() || `<span class="empty-bar">${t("This bar is empty")}</span>`}</div></div>`;
   effects.decorate(el);
+  // After the effects, so the picture goes under them.
+  background.decorate(el);
   return el;
 }
 

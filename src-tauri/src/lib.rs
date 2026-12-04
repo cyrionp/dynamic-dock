@@ -6,6 +6,7 @@
 //! closed, so it costs nothing in between.
 
 mod apps;
+mod backgrounds;
 mod badges;
 mod audio;
 mod config;
@@ -236,6 +237,10 @@ fn open_settings_window(app: &AppHandle) {
             .title("Dynamic Dock")
             .inner_size(1060.0, 740.0)
             .min_inner_size(820.0, 560.0)
+            // Pictures and bar items are dragged by the page itself (HTML
+            // drag and drop), which Windows only allows without Tauri's own
+            // file-drop handling.
+            .disable_drag_drop_handler()
             .center()
             .visible(false)
             .build();
@@ -415,6 +420,25 @@ fn set_stats_interval(ms: u32) {
 #[tauri::command]
 async fn wallpaper_image(since: Option<String>) -> Option<wallpaper::Wallpaper> {
     wallpaper::read(since.as_deref().unwrap_or(""))
+}
+
+/// Saves one of the user's background pictures (base64 WebP, already
+/// shrunk by the settings window).
+#[tauri::command]
+async fn background_save(app: AppHandle, id: String, data: String) -> Result<(), String> {
+    backgrounds::save(&app, &id, &data)
+}
+
+/// A background picture's bytes, sent raw (no base64) to the dock.
+#[tauri::command]
+async fn background_load(app: AppHandle, id: String) -> Result<tauri::ipc::Response, String> {
+    backgrounds::load(&app, &id).map(tauri::ipc::Response::new)
+}
+
+/// Deletes the background pictures the settings no longer list.
+#[tauri::command]
+async fn background_prune(app: AppHandle, keep: Vec<String>) -> Result<(), String> {
+    backgrounds::prune(&app, &keep)
 }
 
 #[tauri::command]
@@ -733,6 +757,9 @@ pub fn run() {
             power,
             set_stats_interval,
             wallpaper_image,
+            background_save,
+            background_load,
+            background_prune,
             media_state,
             media_control,
             media_seek,

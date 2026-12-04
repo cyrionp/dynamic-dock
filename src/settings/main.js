@@ -19,6 +19,7 @@ import {
 } from "../lib/config.js";
 import { THEMES, themeColors } from "../lib/themes.js";
 import { FX_PRESETS, EFFECTS_OFF, presetEffects, matchesPreset } from "../lib/effects.js";
+import { BUILTINS, FITS, MAX_LIBRARY, builtinById, layerDefaults, imageUrl, imageStyle, tintStyle, layerFor, addPicture, prunePictures } from "../lib/backgrounds.js";
 import { setLang, t, LANGUAGES } from "../lib/i18n.js";
 import { icon } from "../lib/icons.js";
 import { escapeHtml, debounce, baseName } from "../lib/util.js";
@@ -31,6 +32,8 @@ let section = "general";
 let openBar = 0;
 let expanded = new Set(); // item uids whose options are open
 let autostart = null;
+let bgPart = "center"; // which part's picture the Background page edits
+let bgBusy = false; // a picture is being added
 
 /* ---------- reading and writing by path ---------- */
 
@@ -90,6 +93,7 @@ const SECTIONS = [
   ["general", "sliders", "General"],
   ["look", "palette", "Appearance"],
   ["motion", "sparkle", "Animations"],
+  ["background", "image", "Background picture"],
   ["effects", "wand", "Live effects"],
   ["cat", "cat", "Cat"],
   ["bars", "layers", "Bars & widgets"],
@@ -185,6 +189,171 @@ function motion() {
       ${row(t("Animation speed"), range("motion.speed", 0.5, 2, 0.1, "×"), t("Higher is faster."))}
       ${row(t("Reduce motion"), toggle("motion.reduce"), t("Turns animations off almost entirely."))}
     </div>`;
+}
+
+/* ---------- background picture ---------- */
+
+const PARTS = { left: "Left", center: "Middle", right: "Right" };
+
+/** The key of the layer the page edits: "all" or a part. */
+const bgKey = () => (config.background.scope === "each" ? bgPart : "all");
+
+function bgCard(image, label, extra = "") {
+  const on = config.background[bgKey()].image === image;
+  const b = image.startsWith("b:") ? builtinById(image.slice(2)) : null;
+  return `<button class="bg-card ${on ? "is-on" : ""}" data-bg-pick="${escapeHtml(image)}" title="${escapeHtml(label)}">
+      <span class="bg-thumb ${b?.fit === "tile" ? "is-tile" : ""}" ${image ? `data-thumb="${escapeHtml(image)}"` : ""}>${image ? "" : icon("close")}</span>
+      <small>${escapeHtml(label)}</small>${extra}</button>`;
+}
+
+/** A small dock with the chosen pictures, drawn like the real one. */
+function bgPreviewHtml() {
+  const th = THEMES.find((x) => x.id === config.look.theme) ?? THEMES[1];
+  const c = themeColors(th, false);
+  const bgc = config.look.background || (th.id === "system" ? "#202020" : c.bg);
+  const split = config.look.style === "split";
+  const pills = split ? ["left", "center", "right"] : [null];
+  const icons = { left: 3, center: 6, right: 4 };
+  return `<div class="bgp ${split ? "" : "is-one"}" style="--pb:${escapeHtml(bgc)};--po:${config.look.opacity};--pr:${config.look.radius}px">
+    ${pills
+      .map(
+        (z) => `<div class="bgp-pill" data-zone="${z ?? ""}"><span class="bgi"><i class="bgi-img"></i><i class="bgi-tint"></i></span>${"<i class=\"bgp-ic\"></i>".repeat(z ? icons[z] : 11)}</div>`
+      )
+      .join("")}
+  </div>`;
+}
+
+let previewVersion = 0;
+async function paintPreview() {
+  const box = document.querySelector(".bgp");
+  if (!box) return;
+  const bg = config.background;
+  const split = !box.classList.contains("is-one");
+  const v = ++previewVersion;
+  const pills = [...box.querySelectorAll(".bgp-pill")];
+  const layers = pills.map((p) => layerFor({ ...bg, enabled: true }, p.dataset.zone || null, split));
+  const urls = await Promise.all(layers.map((l) => (l ? imageUrl(l.image) : "")));
+  if (v !== previewVersion) return;
+  const span = split && bg.scope === "all" && bg.span;
+  const outer = box.getBoundingClientRect();
+  pills.forEach((pill, i) => {
+    const img = pill.querySelector(".bgi-img");
+    const tint = pill.querySelector(".bgi-tint");
+    const l = layers[i];
+    img.style.cssText = l && urls[i] ? imageStyle(l, urls[i]) : "";
+    tint.style.cssText = l && urls[i] ? tintStyle(l) : "";
+    img.classList.toggle("is-span", span);
+    if (span) {
+      const r = pill.getBoundingClientRect();
+      img.style.setProperty("--bgi-left", `${(outer.left - r.left).toFixed(1)}px`);
+      img.style.setProperty("--bgi-width", `${outer.width.toFixed(1)}px`);
+    }
+  });
+}
+
+async function paintThumbs() {
+  for (const el of document.querySelectorAll("[data-thumb]")) {
+    const url = await imageUrl(el.dataset.thumb);
+    if (url && el.isConnected) el.style.backgroundImage = `url("${url}")`;
+  }
+}
+
+function backgroundPage() {
+  const bg = config.background;
+  const off = bg.enabled ? "" : " is-off";
+  const key = bgKey();
+  const layer = bg[key];
+  const p = `background.${key}`;
+  const split = config.look.style === "split";
+  const own = bg.library
+    .map((x) => bgCard(`u:${x.id}`, x.name || t("Your picture"), `<span class="bg-del" data-bg-del="${x.id}" title="${escapeHtml(t("Remove"))}">${icon("close")}</span>`))
+    .join("");
+  const full = bg.library.length >= MAX_LIBRARY;
+  return `<h2>${t("Background picture")}</h2>
+    <p class="lead">${t("Put a picture behind your icons: pick one of ours or add your own, for the whole dock or a different one for each part. Live effects play on top of it.")}</p>
+    <div class="card">
+      ${row(t("Background picture"), toggle("background.enabled"), t("Drawn once and kept: it uses no processor time while the dock is open."))}
+    </div>
+    <div class="cat-opts${off}">
+    ${bgPreviewHtml()}
+    <div class="card">
+      ${row(t("Picture for"), select("background.scope", { all: "The whole dock", each: "Each part on its own" }))}
+      ${bg.scope === "all" && split ? row(t("One picture across the three islands"), toggle("background.span"), t("Like looking at one picture through three windows. Off: each island shows the whole picture.")) : ""}
+      ${bg.scope === "each" && !split ? `<p class="row-hint">${t("A picture per part needs the Three islands style (Appearance). With one bar, the middle part's picture is used.")}</p>` : ""}
+    </div>
+    ${
+      bg.scope === "each"
+        ? `<div class="tabs bg-parts">${Object.entries(PARTS)
+            .map(([z, label]) => `<button class="tab ${z === bgPart ? "is-on" : ""}" data-bg-part="${z}">${t(label)}${bg[z].image ? " •" : ""}</button>`)
+            .join("")}
+            <button class="tab is-add" data-bg-copy>${icon("layers")} ${t("Use for all parts")}</button></div>`
+        : ""
+    }
+    <h3>${t("Pictures")}</h3>
+    <div class="bg-grid" data-bg-drop>
+      ${bgCard("", t("None"))}
+      <button class="bg-card bg-add ${bgBusy ? "is-busy" : ""}" data-bg-add ${full || bgBusy ? "disabled" : ""}>
+        <span class="bg-thumb">${icon(bgBusy ? "restart" : "plus")}</span><small>${bgBusy ? t("Adding…") : t("Add your own")}</small></button>
+      ${inTauri ? `<button class="bg-card bg-add" data-bg-wall ${full || bgBusy ? "disabled" : ""}><span class="bg-thumb">${icon("desktop")}</span><small>${t("From my wallpaper")}</small></button>` : ""}
+      ${own}
+      ${BUILTINS.map((b) => bgCard(`b:${b.id}`, t(b.name))).join("")}
+    </div>
+    <p class="row-hint fx-note">${t("Drop picture files here too. They are shrunk to screen size and kept in the app's folder, so the originals can move or go.")}${full ? " " + t("Up to {n} of your own; remove one to add another.", { n: MAX_LIBRARY }) : ""}</p>
+    ${
+      layer.image
+        ? `<h3>${t("How it looks")}${bg.scope === "each" ? ` · ${t(PARTS[bgPart])}` : ""}</h3>
+    <div class="card">
+      ${row(t("Fit"), select(`${p}.fit`, FITS))}
+      ${row(t("Across"), range(`${p}.x`, 0, 100, 1, "%"), t("Which part of the picture shows."))}
+      ${row(t("Up and down"), range(`${p}.y`, 0, 100, 1, "%"))}
+      ${row(t("Zoom"), range(`${p}.zoom`, 1, 3, 0.05, "×"))}
+    </div>
+    <div class="card">
+      ${row(t("Picture opacity"), range(`${p}.opacity`, 0, 1, 0.01), t("Lower lets the theme's colour show through."))}
+      ${row(t("Blur"), range(`${p}.blur`, 0, 20, 1, " px"))}
+      ${row(t("Darken or lighten"), range(`${p}.shade`, -1, 1, 0.05), t("Below 0 darkens, above lightens: keeps icons and text readable."))}
+      ${row(t("Saturation"), range(`${p}.saturation`, 0, 2, 0.05, "×"), t("0 is black and white."))}
+      ${row(t("Tint"), color(`${p}.tint`, "#7c9cff"))}
+      ${layer.tint ? row(t("Tint strength"), range(`${p}.tintAmount`, 0, 1, 0.05)) : ""}
+      <div class="bar-tools"><button class="ghost" data-bg-reset>${icon("reset")} ${t("Reset the look")}</button></div>
+    </div>`
+        : ""
+    }
+    </div>`;
+}
+
+async function addBackgroundFiles(files) {
+  const list = [...files].filter((f) => /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|avif)$/i.test(f.name));
+  if (!list.length) return;
+  bgBusy = true;
+  render();
+  let last = null;
+  let failed = 0;
+  for (const file of list) {
+    if (config.background.library.length >= MAX_LIBRARY) break;
+    try {
+      const entry = await addPicture(file);
+      if (!config.background.library.some((x) => x.id === entry.id)) config.background.library.push(entry);
+      last = entry;
+    } catch {
+      failed++;
+    }
+  }
+  bgBusy = false;
+  if (last) pickBackground(`u:${last.id}`);
+  changed({ rerender: true });
+  if (failed) alertBox(t("That file couldn't be read as a picture."));
+}
+
+function pickBackground(image) {
+  const layer = config.background[bgKey()];
+  const was = layer.image.startsWith("b:") ? builtinById(layer.image.slice(2)) : null;
+  const next = image.startsWith("b:") ? builtinById(image.slice(2)) : null;
+  layer.image = image;
+  // Patterns tile; going back to a picture fills again.
+  if (next?.fit === "tile") layer.fit = "tile";
+  else if (image && (was?.fit === "tile" || layer.fit === "tile")) layer.fit = "cover";
+  config.background.enabled = true;
 }
 
 /* ---------- live effects ---------- */
@@ -564,7 +733,7 @@ function updates() {
 
 function render() {
   const scroll = document.querySelector(".content")?.scrollTop ?? 0;
-  const body = { general, look, motion, effects: effectsPage, cat, bars, launcher, hotkeys, updates }[section]();
+  const body = { general, look, motion, background: backgroundPage, effects: effectsPage, cat, bars, launcher, hotkeys, updates }[section]();
   app.innerHTML = `<nav class="side">
       <div class="brand"><span class="logo"></span><div><b>Dynamic Dock</b><small>${t("Settings")}</small></div></div>
       ${SECTIONS.map(([id, ic, label]) => `<button class="nav ${id === section ? "is-on" : ""}" data-section="${id}">${icon(ic)}<span>${t(label)}</span></button>`).join("")}
@@ -573,6 +742,10 @@ function render() {
     <main class="content">${body}</main>`;
   const content = document.querySelector(".content");
   content.scrollTop = scroll;
+  if (section === "background") {
+    paintPreview();
+    paintThumbs();
+  }
 }
 
 function findItem(uid) {
@@ -677,6 +850,15 @@ function pathPrompt(title, onDone) {
 /* ---------- events ---------- */
 
 app.addEventListener("click", async (e) => {
+  const del = e.target.closest("[data-bg-del]");
+  if (del) {
+    const id = del.dataset.bgDel;
+    const bg = config.background;
+    bg.library = bg.library.filter((x) => x.id !== id);
+    for (const k of ["all", "left", "center", "right"]) if (bg[k].image === `u:${id}`) bg[k].image = "";
+    prunePictures(bg.library);
+    return changed({ rerender: true });
+  }
   const el = e.target.closest("button, [data-theme]");
   if (!el) return;
   const d = el.dataset;
@@ -698,6 +880,43 @@ app.addEventListener("click", async (e) => {
     Object.assign(config.effects, p ? presetEffects(p) : EFFECTS_OFF, { enabled: true });
     if (p?.theme) config.look.theme = p.theme;
     return changed({ rerender: true });
+  }
+  if (d.bgPick != null) {
+    pickBackground(d.bgPick);
+    return changed({ rerender: true });
+  }
+  if (d.bgPart) {
+    bgPart = d.bgPart;
+    return render();
+  }
+  if ("bgCopy" in d) {
+    for (const z of Object.keys(PARTS)) if (z !== bgPart) config.background[z] = structuredClone(config.background[bgPart]);
+    return changed({ rerender: true });
+  }
+  if ("bgReset" in d) {
+    const key = bgKey();
+    config.background[key] = { ...layerDefaults(), image: config.background[key].image };
+    const b = builtinById(config.background[key].image.slice(2));
+    if (b) config.background[key].fit = b.fit;
+    return changed({ rerender: true });
+  }
+  if ("bgAdd" in d) {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/*";
+    input.multiple = true;
+    input.addEventListener("change", () => addBackgroundFiles(input.files));
+    return input.click();
+  }
+  if ("bgWall" in d) {
+    try {
+      const w = await call("wallpaper_image", { since: "" });
+      if (!w?.data) return alertBox(t("Your wallpaper isn't a picture (or is too big to read)."));
+      const blob = await (await fetch(w.data)).blob();
+      return addBackgroundFiles([new File([blob], t("Wallpaper"), { type: blob.type || "image/jpeg" })]);
+    } catch {
+      return alertBox(t("Your wallpaper couldn't be read."));
+    }
   }
   if (d.theme) {
     config.look.theme = d.theme;
@@ -879,6 +1098,7 @@ app.addEventListener("input", (e) => {
     setByPath(el.dataset.path, v);
     const out = el.parentElement.querySelector("output");
     if (out) out.textContent = `${fmt(v, Number(el.step))}${out.textContent.replace(/^[\d.,-]+/, "")}`;
+    if (el.dataset.path.startsWith("background.")) paintPreview();
     return changed();
   }
   if (el.dataset.path && (el.tagName === "TEXTAREA" || el.type === "text" || el.classList.contains("input"))) {
@@ -888,6 +1108,11 @@ app.addEventListener("input", (e) => {
   if (el.dataset.path && el.type === "color") {
     setByPath(el.dataset.path, el.value);
     el.parentElement.querySelector("[data-reset]")?.classList.remove("is-hidden");
+    if (el.dataset.path.startsWith("background.")) {
+      // The tint strength row shows up with the first tint.
+      if (el.dataset.path.endsWith(".tint") && !document.querySelector('[data-path$=".tintAmount"]')) return changed({ rerender: true });
+      paintPreview();
+    }
     return changed();
   }
   if ("barName" in el.dataset) {
@@ -931,13 +1156,18 @@ app.addEventListener("change", async (e) => {
   if (!el.dataset.path) return;
   if (el.type === "checkbox") {
     setByPath(el.dataset.path, el.checked);
-    return changed({ rerender: el.dataset.path.startsWith("@") || el.dataset.path === "cat.enabled" || el.dataset.path === "palette.enabled" || el.dataset.path.startsWith("effects.") });
+    return changed({ rerender: el.dataset.path.startsWith("@") || el.dataset.path === "cat.enabled" || el.dataset.path === "palette.enabled" || el.dataset.path.startsWith("effects.") || el.dataset.path.startsWith("background.") });
   }
   if (el.tagName === "SELECT") {
     // Number settings stay numbers ("How many to keep").
     const cur = el.dataset.path.startsWith("@") ? undefined : get(el.dataset.path);
     setByPath(el.dataset.path, typeof cur === "number" ? Number(el.value) : el.value);
     if (el.dataset.path === "lang") setLang(el.value);
+    // First time apart: every part starts from the whole dock's picture.
+    const bg = config.background;
+    if (el.dataset.path === "background.scope" && el.value === "each" && !["left", "center", "right"].some((z) => bg[z].image)) {
+      for (const z of ["left", "center", "right"]) bg[z] = structuredClone(bg.all);
+    }
     return changed({ rerender: true });
   }
 });
@@ -974,6 +1204,22 @@ app.addEventListener("dragstart", (e) => {
 app.addEventListener("dragend", () => {
   dragUid = null;
   document.querySelectorAll(".is-dragging, .is-drop").forEach((x) => x.classList.remove("is-dragging", "is-drop"));
+});
+// Picture files dropped on the Background page.
+const hasFiles = (e) => [...(e.dataTransfer?.types ?? [])].includes("Files");
+app.addEventListener("dragover", (e) => {
+  if (section !== "background" || !hasFiles(e)) return;
+  e.preventDefault();
+  document.querySelector("[data-bg-drop]")?.classList.add("is-drop");
+});
+app.addEventListener("dragleave", (e) => {
+  if (section === "background" && !e.relatedTarget) document.querySelector("[data-bg-drop]")?.classList.remove("is-drop");
+});
+app.addEventListener("drop", (e) => {
+  if (section !== "background" || !hasFiles(e)) return;
+  e.preventDefault();
+  document.querySelector("[data-bg-drop]")?.classList.remove("is-drop");
+  addBackgroundFiles(e.dataTransfer.files);
 });
 app.addEventListener("dragover", (e) => {
   const col = e.target.closest?.("[data-drop]");

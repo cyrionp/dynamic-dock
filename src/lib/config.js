@@ -5,6 +5,7 @@
 
 import { call, on, inTauri } from "./tauri.js";
 import { EFFECTS_OFF } from "./effects.js";
+import { backgroundDefaults, cleanLibrary } from "./backgrounds.js";
 
 export const MAX_BARS = 3;
 export const ZONES = ["left", "center", "right"];
@@ -359,6 +360,9 @@ export function defaults() {
       pulse: true,
       notify: "bounce",
     },
+    // A picture behind the icons (dock/background.js, lib/backgrounds.js):
+    // one for the whole dock or one per part. Drawn under the live effects.
+    background: backgroundDefaults(),
     behavior: {
       wheelSwitch: true,
       showBarDots: true,
@@ -439,6 +443,7 @@ export function normalise(saved) {
   const out = merge(saved, { ...base, bars: [] });
   const bars = (Array.isArray(saved.bars) ? saved.bars : []).slice(0, MAX_BARS).map(normaliseBar);
   out.bars = bars.length ? bars : base.bars;
+  out.background.library = cleanLibrary(out.background.library);
   if (!hasApps(out.bars)) out.bars[0].items.center.unshift(makeItem("apps"));
   // Unique uids, even after hand edits.
   const seen = new Set();
