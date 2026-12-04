@@ -91,7 +91,11 @@ pub fn update(force: bool) -> bool {
         return false;
     }
     touch_update_stamp();
-    let Ok(out) = hidden(Command::new(&exe)).args(["-U", "--update-to", "stable"]).output() else {
+    let mut cmd = hidden(Command::new(&exe));
+    if legacy() {
+        cmd.arg("--legacy-server-connect");
+    }
+    let Ok(out) = cmd.args(["-U", "--update-to", "stable"]).output() else {
         return false;
     };
     let text = String::from_utf8_lossy(&out.stdout);
@@ -110,7 +114,7 @@ pub fn version() -> String {
 /// Removes both programs (Settings → "Remove the helpers").
 pub fn uninstall() {
     if let Some(d) = dir() {
-        for f in ["yt-dlp.exe", "deno.exe", "yt-dlp.stamp", "deno.zip", "yt-dlp.exe.part"] {
+        for f in ["yt-dlp.exe", "deno.exe", "yt-dlp.stamp", "legacy-tls", "deno.zip", "yt-dlp.exe.part"] {
             let _ = std::fs::remove_file(d.join(f));
         }
     }
@@ -132,6 +136,46 @@ fn update_due() -> bool {
         .and_then(|m| m.modified().ok())
         .and_then(|t| SystemTime::now().duration_since(t).ok())
         .map_or(true, |age| age >= UPDATE_EVERY)
+}
+
+/* ---------------- old TLS servers ---------------- */
+
+// Some antivirus programs (Trend Micro, for one) and company proxies look
+// into HTTPS traffic through a proxy that still uses TLS renegotiation,
+// which Python's OpenSSL refuses (UNSAFE_LEGACY_RENEGOTIATION_DISABLED).
+// When yt-dlp says so, it is run with --legacy-server-connect from then on
+// (remembered in a small marker file next to it).
+
+fn legacy_marker() -> Option<PathBuf> {
+    dir().map(|d| d.join("legacy-tls"))
+}
+
+fn legacy() -> bool {
+    legacy_marker().is_some_and(|p| p.is_file())
+}
+
+fn needs_legacy(stderr: &[u8]) -> bool {
+    let text = String::from_utf8_lossy(stderr);
+    text.contains("UNSAFE_LEGACY_RENEGOTIATION_DISABLED") || text.contains("--legacy-server-connect")
+}
+
+/// True when this is the first time the error showed up: retry then.
+fn switch_to_legacy(stderr: &[u8]) -> bool {
+    if legacy() || !needs_legacy(stderr) {
+        return false;
+    }
+    crate::log::write("youtube: the connection needs legacy TLS renegotiation (an antivirus or proxy looks into HTTPS); using --legacy-server-connect");
+    legacy_marker().is_some_and(|p| std::fs::write(p, b"").is_ok())
+}
+
+/// yt-dlp with the JavaScript runtime and, when needed, old TLS allowed.
+fn ytdlp_command(exe: &Path) -> Command {
+    let mut cmd = hidden(Command::new(exe));
+    cmd.arg("--js-runtimes").arg(format!("deno:{}", deno().unwrap_or_default().display()));
+    if legacy() {
+        cmd.arg("--legacy-server-connect");
+    }
+    cmd
 }
 
 /* ---------------- resolving a link ---------------- */
@@ -182,24 +226,24 @@ struct InfoChapter {
 /// Windows plays it without any extra codec; Opus/WebM is the fallback.
 pub fn resolve(url: &str) -> Result<Resolved, String> {
     let exe = ytdlp().filter(|p| p.is_file()).ok_or("yt-dlp isn't installed")?;
-    let deno = deno().unwrap_or_default();
-    let mut cmd = hidden(Command::new(exe));
-    cmd.arg("--js-runtimes")
-        .arg(format!("deno:{}", deno.display()))
-        .args([
-            "-J",
-            "--no-playlist",
-            "--no-warnings",
-            "--no-progress",
-            "-f",
-            "bestaudio[ext=m4a]/bestaudio[acodec^=mp4a]/bestaudio/best",
-            "--",
-            url,
-        ])
-        .stdout(std::process::Stdio::piped())
+    let mut cmd = ytdlp_command(&exe);
+    cmd.args([
+        "-J",
+        "--no-playlist",
+        "--no-warnings",
+        "--no-progress",
+        "-f",
+        "bestaudio[ext=m4a]/bestaudio[acodec^=mp4a]/bestaudio/best",
+        "--",
+        url,
+    ])
+    .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped());
     let child = cmd.spawn().map_err(|e| format!("yt-dlp: {e}"))?;
     let out = wait_with_timeout(child, RESOLVE_TIMEOUT)?;
+    if !out.status.success() && switch_to_legacy(&out.stderr) {
+        return resolve(url);
+    }
     if !out.status.success() {
         let err = String::from_utf8_lossy(&out.stderr);
         let line = err.lines().rev().find(|l| l.contains("ERROR")).unwrap_or(err.lines().last().unwrap_or("")).trim();
@@ -232,11 +276,8 @@ pub fn download_audio(id: &str) -> Result<PathBuf, String> {
     let dir = cache_dir().ok_or("No LOCALAPPDATA folder")?;
     clear_cache();
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let deno = deno().unwrap_or_default();
-    let mut cmd = hidden(Command::new(exe));
-    cmd.arg("--js-runtimes")
-        .arg(format!("deno:{}", deno.display()))
-        .args(["--no-playlist", "--no-warnings", "--no-progress", "--no-part", "-f", "bestaudio[ext=m4a]/bestaudio[acodec^=mp4a]/bestaudio", "-P"])
+    let mut cmd = ytdlp_command(&exe);
+    cmd.args(["--no-playlist", "--no-warnings", "--no-progress", "--no-part", "-f", "bestaudio[ext=m4a]/bestaudio[acodec^=mp4a]/bestaudio", "-P"])
         .arg(&dir)
         .args(["-o", "%(id)s.%(ext)s", "-O", "after_move:filepath", "--no-simulate", "--"])
         .arg(format!("https://www.youtube.com/watch?v={id}"))
@@ -244,6 +285,9 @@ pub fn download_audio(id: &str) -> Result<PathBuf, String> {
         .stderr(std::process::Stdio::piped());
     let child = cmd.spawn().map_err(|e| format!("yt-dlp: {e}"))?;
     let out = wait_with_timeout(child, Duration::from_secs(15 * 60))?;
+    if !out.status.success() && switch_to_legacy(&out.stderr) {
+        return download_audio(id);
+    }
     let path = String::from_utf8_lossy(&out.stdout).lines().map(str::trim).rfind(|l| !l.is_empty()).map(PathBuf::from);
     match path {
         Some(p) if out.status.success() && p.is_file() => Ok(p),
@@ -386,6 +430,12 @@ fn download(url: &str, path: &Path, sha256: &str, progress: &dyn Fn(u8)) -> Resu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn spots_the_legacy_tls_error() {
+        assert!(needs_legacy(b"ERROR: [youtube] x: Unable to download API page: [SSL: UNSAFE_LEGACY_RENEGOTIATION_DISABLED] unsafe legacy renegotiation disabled (_ssl.c:1000) (caused by ...); Try using --legacy-server-connect"));
+        assert!(!needs_legacy(b"ERROR: [youtube] x: Video unavailable"));
+    }
 
     #[test]
     fn finds_a_hash_in_any_layout() {
