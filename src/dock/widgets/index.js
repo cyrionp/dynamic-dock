@@ -7,6 +7,7 @@ import { media, volume } from "./media.js";
 import { stats, network, battery, recycle, power, tray } from "./system.js";
 import { stopwatch, countdown, notesWidget, todo } from "./productivity.js";
 import { fps } from "./fps.js";
+import { youtubeWidget } from "./youtube.js";
 
 export const WIDGETS = {
   apps,
@@ -33,6 +34,7 @@ export const WIDGETS = {
   weather,
   media,
   volume,
+  youtube: youtubeWidget,
   stats,
   network,
   battery,

@@ -77,6 +77,19 @@ export const media = source({
   },
 });
 
+// YouTube audio (Rust's youtube module): the video, where it is, the
+// helpers and the recent list. `at` stamps the position so it can move on
+// by itself between updates.
+export const youtube = source({
+  initial: { available: false, enabled: false, timeline: {}, recent: [], tools: {} },
+  start(s) {
+    if (!inTauri) return s.set({ ...demo.youtube, at: Date.now() });
+    listen("youtube://state", s, (v) => ({ ...v, at: Date.now() }));
+    on("youtube://timeline", (timeline) => s.set({ ...s.value, timeline, at: Date.now() }));
+    call("youtube_state").then((v) => v && s.set({ ...v, at: Date.now() })).catch(() => {});
+  },
+});
+
 export const audio = source({
   initial: { devices: [] },
   start(s) {

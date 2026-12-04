@@ -23,6 +23,7 @@ mod tasks;
 mod tray_host;
 mod volume;
 mod wallpaper;
+mod youtube;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -318,6 +319,7 @@ fn save_config(value: Value, app: AppHandle) -> Result<(), String> {
     config::set(&app, value)?;
     apply_hotkeys(&app);
     palette::apply_settings(&app);
+    youtube::apply_settings();
     Ok(())
 }
 
@@ -555,6 +557,64 @@ fn set_taskbar_paused(paused: bool, app: AppHandle) {
     }
 }
 
+/* ---------------- YouTube audio ---------------- */
+
+#[tauri::command]
+fn youtube_state() -> youtube::State {
+    youtube::snapshot()
+}
+
+#[tauri::command]
+fn youtube_play(url: String) -> Result<(), String> {
+    youtube::play(&url)
+}
+
+#[tauri::command]
+fn youtube_control(action: String) -> Result<(), String> {
+    youtube::control(&action)
+}
+
+#[tauri::command]
+fn youtube_seek(position_ms: u64) -> Result<(), String> {
+    youtube::seek(position_ms)
+}
+
+#[tauri::command]
+fn youtube_skip(seconds: i64) -> Result<(), String> {
+    youtube::skip(seconds)
+}
+
+#[tauri::command]
+fn youtube_rate(rate: f64) -> Result<(), String> {
+    youtube::set_rate(rate)
+}
+
+#[tauri::command]
+fn youtube_install() -> Result<(), String> {
+    youtube::install()
+}
+
+#[tauri::command]
+fn youtube_remove_tools() -> Result<(), String> {
+    youtube::remove_tools()
+}
+
+#[tauri::command]
+fn youtube_sign_in() -> Result<(), String> {
+    youtube::sign_in()
+}
+
+#[tauri::command]
+fn youtube_forget(id: String) -> Result<(), String> {
+    youtube::forget(&id)
+}
+
+/// A YouTube link on the clipboard, for the widget's one-click play.
+#[tauri::command]
+async fn youtube_clipboard_link() -> Option<String> {
+    palette::clipboard_text().and_then(|t| youtube::find_link(&t))
+}
+
 /* ---------------- Dynamic Launcher ---------------- */
 
 #[tauri::command]
@@ -790,7 +850,18 @@ pub fn run() {
             palette_status,
             palette_env,
             palette_forget_all,
-            palette_clipboard_clear
+            palette_clipboard_clear,
+            youtube_state,
+            youtube_play,
+            youtube_control,
+            youtube_seek,
+            youtube_skip,
+            youtube_rate,
+            youtube_install,
+            youtube_remove_tools,
+            youtube_sign_in,
+            youtube_forget,
+            youtube_clipboard_link
         ])
         .setup(|app| {
             let handle = app.handle();
@@ -807,6 +878,7 @@ pub fn run() {
             audio::init(handle);
             system::init(handle);
             fps::init(handle);
+            youtube::init(handle);
             apply_hotkeys(handle);
             // The launcher's window is made once the dock is up, so it
             // never slows the start down.
@@ -823,6 +895,7 @@ pub fn run() {
     app.run(|_app, event| {
         if let RunEvent::Exit = event {
             log::write("exiting");
+            youtube::shutdown();
             shell::shutdown();
         }
     });

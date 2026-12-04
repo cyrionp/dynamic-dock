@@ -225,6 +225,11 @@ pub fn search(q: &str, limit: usize) -> Vec<Clip> {
     .unwrap_or_default()
 }
 
+/// The text on the clipboard right now (history on or off).
+pub fn current_text() -> Option<String> {
+    imp::get_text()
+}
+
 pub fn pin(id: u64) {
     with(|s| {
         if let Some(c) = s.clips.iter_mut().find(|c| c.id == id) {
@@ -594,6 +599,21 @@ mod imp {
         result
     }
 
+    /// The text on the clipboard now, if any.
+    pub fn get_text() -> Option<String> {
+        unsafe {
+            if IsClipboardFormatAvailable(CF_UNICODETEXT).is_err() || !open(HWND(WINDOW.load(Ordering::Relaxed) as _)) {
+                return None;
+            }
+            let text = bytes_of(CF_UNICODETEXT).map(|b| {
+                let wide: Vec<u16> = b.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).take_while(|c| *c != 0).collect();
+                String::from_utf16_lossy(&wide)
+            });
+            let _ = CloseClipboard();
+            text
+        }
+    }
+
     pub fn set_text(text: &str) -> Result<(), String> {
         let bytes: Vec<u8> = text.encode_utf16().chain(std::iter::once(0)).flat_map(|c| c.to_le_bytes()).collect();
         unsafe { put(CF_UNICODETEXT, &bytes) }
@@ -629,6 +649,9 @@ mod imp {
 #[cfg(not(windows))]
 mod imp {
     pub fn run() {}
+    pub fn get_text() -> Option<String> {
+        None
+    }
     pub fn set_text(_text: &str) -> Result<(), String> {
         Err("Windows only".into())
     }

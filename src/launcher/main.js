@@ -118,6 +118,7 @@ const KIND = {
   shortcut: "Shortcut",
   calc: "Calculator",
   web: "Web",
+  youtube: "YouTube",
 };
 
 const ENGINES = { google: "Google", bing: "Bing", duckduckgo: "DuckDuckGo", yandex: "Yandex" };
@@ -196,6 +197,7 @@ function title(hit) {
   if (hit.kind === "web") return escapeHtml(hit.key === "web" ? t("Search the web for “{q}”", { q: hit.title }) : t("Search {site} for “{q}”", { site: hit.subtitle, q: hit.title }));
   if (hit.kind === "calc" || hit.kind === "convert") return `<span class="calc-eq">=</span> ${escapeHtml(hit.title)}`;
   if (hit.kind === "widget") return escapeHtml(widgetTitle(hit));
+  if (hit.kind === "youtube") return escapeHtml(t("Listen as sound only, from the dock"));
   if (hit.kind === "clip") return hit.image ? escapeHtml(t("Picture {size}", { size: hit.title })) : highlight(hit.title, input.value);
   if (hit.kind === "script" && hit.args) return `${highlight(hit.title, input.value)} <span class="arg">${escapeHtml(hit.args)}</span>`;
   return highlight(hit.title, input.value);
@@ -207,6 +209,7 @@ function subtitle(hit) {
   if (hit.kind === "calc" || hit.kind === "convert") return escapeHtml(hit.subtitle);
   if (hit.kind === "file") return escapeHtml(hit.args === "recent" ? t("Recently opened") : shortPath(hit.subtitle));
   if (hit.kind === "script") return escapeHtml(hit.subtitle);
+  if (hit.kind === "youtube") return escapeHtml(hit.target);
   if (hit.kind === "widget") return escapeHtml(t({ timer: "Timer", note: "Notes", todo: "To-do", volume: "Volume", mute: "Volume" }[hit.target] || "Now playing"));
   if (hit.kind === "clip") {
     const parts = [ago(hit.at)];
@@ -350,6 +353,7 @@ function paintFoot() {
       file: "Open",
       script: "Run",
       widget: "Run",
+      youtube: "Play",
       clip: config.palette.clipboard.paste ? "Paste" : "Copy",
     }[h.kind];
     parts.push(kbd(["↵"], t(main || "Open")));

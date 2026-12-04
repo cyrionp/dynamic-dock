@@ -61,6 +61,24 @@ export const demo = {
     timeline: { positionMs: 72000, durationMs: 243000 },
     at: Date.now(),
   },
+  // YouTube audio, for working on the widget in a browser.
+  youtube: {
+    available: true,
+    enabled: true,
+    engine: "light",
+    tools: { installed: true, busy: false, step: "", percent: 0, version: "2026.11.30", error: "" },
+    loading: false,
+    error: "",
+    track: { id: "demo0000001", title: "A long talk about small habits", channel: "Some Podcast", thumbnail: "", durationMs: 5400000, chapters: [], live: false },
+    timeline: { playing: true, buffering: false, positionMs: 1260000, durationMs: 5400000 },
+    rate: 1,
+    ad: false,
+    signedIn: null,
+    recent: [
+      { id: "demo0000001", title: "A long talk about small habits", channel: "Some Podcast", thumbnail: "", durationMs: 5400000, positionMs: 1260000, at: 0 },
+      { id: "demo0000002", title: "Stand-up special, full show", channel: "A Comedian", thumbnail: "", durationMs: 3600000, positionMs: 600000, at: 0 },
+    ],
+  },
   audio: {
     available: true,
     devices: [

@@ -56,9 +56,32 @@ JavaScript and CSS, so the whole app stays small and light on RAM and CPU.
 - **30+ widgets:** apps, launcher, Start, search, Task View, Widgets,
   notifications, quick settings, clipboard, snipping tool, Explorer, Windows
   settings, Run, show desktop, tray apps, clock with calendar, weather, media
-  player, volume with output device switcher, CPU/RAM/disk stats, network,
+  player, YouTube audio, volume with output device switcher, CPU/RAM/disk stats, network,
   battery, recycle bin, power menu, stopwatch, countdown timers, notes, to-do,
   dock settings, bar switcher, separator and spacer.
+- **YouTube audio.** Podcasts, talks and stand-up as sound only, with no
+  browser tab: copy a YouTube link and click the YouTube audio widget, paste
+  it in its panel, or paste it in the launcher. Play/pause, skip back and
+  forward (5–30 s), seek, speed (0.75–2×), chapters, and a list of what you
+  listened to lately; every video continues where it stopped. The media keys
+  and Windows' media flyout work too. Off until you turn it on in
+  **Settings → YouTube audio**, which has two engines:
+  - **Light** (default): [yt-dlp](https://github.com/yt-dlp/yt-dlp) finds
+    the video's audio stream and Windows' own media player
+    (`Windows.Media.Playback`) plays it: about 20 MB while playing and
+    nothing while idle. yt-dlp and [Deno](https://deno.com) (which yt-dlp
+    needs for YouTube) are downloaded from their GitHub releases on first
+    use, checked against their published SHA-256 sums, kept in
+    `%LOCALAPPDATA%\DynamicDock\tools` and never shipped in the installer;
+    yt-dlp updates itself once a day. YouTube's ads are part of its player,
+    so none play here.
+  - **Official**: YouTube's own web player in a hidden window that you sign
+    in to once (Premium, history and Watch Later as usual). Heavier
+    (200–400 MB while playing); the window only exists while something is
+    loaded.
+
+  YouTube's terms ask that videos are watched in YouTube's player; the light
+  engine is meant for your own listening.
 - **Background apps.** The tray widget lists the apps in the notification
   area. Clicking one works as on the taskbar: left opens the app, right shows
   the app's own menu (Open, Settings, Quit…). The dock keeps a hidden window

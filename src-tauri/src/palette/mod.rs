@@ -675,6 +675,18 @@ fn typed_hits(body: &str, q: &str, opts: &Settings) -> Vec<Hit> {
         None => (body, ""),
     };
     let head_folded = fuzzy::fold(head);
+    // A YouTube link: play it as sound only, from the dock.
+    if let Some(link) = crate::youtube::find_link(body).filter(|_| crate::youtube::enabled()) {
+        hits.push(Hit {
+            key: "youtube".into(),
+            kind: "youtube".into(),
+            title: link.clone(),
+            glyph: "youtube".into(),
+            target: link,
+            score: 6500,
+            ..Default::default()
+        });
+    }
     for k in &opts.keywords {
         if !k.key.is_empty() && !rest.is_empty() && fuzzy::fold(&k.key) == head_folded && k.url.contains("{q}") {
             hits.push(Hit {
@@ -842,6 +854,7 @@ pub fn run(app: &AppHandle, hit: Hit, action: &str, query: &str) -> Result<(), S
             // Timers, notes and to-dos are added by the page itself.
             _ => Ok(()),
         },
+        ("youtube", _) => crate::youtube::play(&hit.target),
         ("convert", _) => Ok(()),
         ("command", _) => run_command(app, &hit.target),
         ("calc", _) => Ok(()),
@@ -850,7 +863,7 @@ pub fn run(app: &AppHandle, hit: Hit, action: &str, query: &str) -> Result<(), S
     if let Err(e) = &result {
         log::write(&format!("launcher: {} {:?} failed: {e}", hit.kind, hit.title));
     }
-    if result.is_ok() && !matches!(hit.kind.as_str(), "calc" | "web" | "convert" | "widget") {
+    if result.is_ok() && !matches!(hit.kind.as_str(), "calc" | "web" | "convert" | "widget" | "youtube") {
         let q = fuzzy::fold(query.trim().trim_start_matches(['>', '=', '?']).trim());
         let now = now();
         with_state(|s| s.history.get_or_insert_with(History::default).record(&hit.key, &q, now));
@@ -1000,6 +1013,11 @@ pub fn set_hotkey_ok(app: &AppHandle, ok: bool) {
 
 /// Makes the hidden window ahead of time ("keep ready"), or closes it when
 /// the launcher is off or shouldn't stay in memory.
+/// The clipboard's text now (the YouTube widget's one-click play).
+pub fn clipboard_text() -> Option<String> {
+    clipboard::current_text()
+}
+
 pub fn apply_settings(app: &AppHandle) {
     let s = settings();
     clipboard::start(
