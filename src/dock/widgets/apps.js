@@ -224,6 +224,7 @@ export const apps = {
         if (b.textContent !== badge) b.textContent = badge;
         b.hidden = !badge;
         b.classList.toggle("is-dot", badge === "•");
+        notified(c, overlay || badge);
         const label = e.folder ? e.pin.name : e.wins.length === 1 ? e.wins[0].title : e.pin?.name || (e.wins[0] ? nameOf(e.wins[0]) : "");
         c._tip = e.folder
           ? `${e.pin.name} · ${t("{n} apps", { n: e.pin.apps.length })}`
@@ -331,6 +332,21 @@ export const apps = {
         if (v) return v;
       }
       return "";
+    }
+
+    // A new or bigger count makes the icon jump or shake (live effects),
+    // but not the ones already there when the dock starts.
+    const quietUntil = Date.now() + 4000;
+    function notified(c, mark) {
+      const before = c._mark;
+      c._mark = mark;
+      if (!mark || mark === before || Date.now() < quietUntil) return;
+      if (before && Number(mark) < Number(before)) return;
+      c.classList.remove("is-notified");
+      void c.offsetWidth;
+      c.classList.add("is-notified");
+      clearTimeout(c._notifyTimer);
+      c._notifyTimer = setTimeout(() => c.classList.remove("is-notified"), 2000);
     }
 
     function bounce(c, key) {

@@ -973,3 +973,134 @@ p.row-hint {
   font-size: 12px;
   white-space: nowrap;
 }
+
+/* Live effects: animated theme cards. Each preview is a tiny dock. */
+.fx-note {
+  margin: 8px 2px 0;
+}
+
+.fxp {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  margin-bottom: 8px;
+  border-radius: 9px;
+  background: var(--pb);
+  border: 1px solid color-mix(in srgb, var(--pa) 25%, transparent);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.fxp > i {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: color-mix(in srgb, #fff 75%, var(--pa));
+  opacity: 0.85;
+}
+
+.fxp > i:nth-child(3) {
+  background: var(--pa);
+}
+
+.fxp-fx {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+}
+
+/* Neon Night: a line runs around, stars twinkle. */
+.fxp[data-p="neonNight"] .fxp-fx,
+.fxp[data-p="cyberpunk"] .fxp-fx {
+  inset: -2px;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  padding: 3px;
+}
+
+.fxp[data-p="neonNight"] .fxp-fx::before,
+.fxp[data-p="cyberpunk"] .fxp-fx::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 200px;
+  height: 200px;
+  margin: -100px 0 0 -100px;
+  animation: fxp-spin 3s linear infinite;
+}
+
+.fxp[data-p="neonNight"] .fxp-fx::before {
+  background: conic-gradient(transparent 0 60%, var(--pa) 80%, #fff 84%, transparent 92%);
+}
+
+.fxp[data-p="cyberpunk"] .fxp-fx::before {
+  background: conic-gradient(#ff004c, #ff9900, #fcee0a, #33ff66, #00f0ff, #3d5cff, #c03dff, #ff004c);
+}
+
+.fxp[data-p="cyberpunk"] > i {
+  animation: fxp-jitter 3s steps(1) infinite;
+}
+
+@keyframes fxp-spin {
+  to { transform: rotate(1turn); }
+}
+
+@keyframes fxp-jitter {
+  0%, 85%, 100% { translate: 0; }
+  87% { translate: -2px 0; }
+  90% { translate: 2px 0; }
+}
+
+/* Aurora: soft lights drift. */
+.fxp[data-p="aurora"] .fxp-fx {
+  background:
+    radial-gradient(40% 120% at 20% 50%, color-mix(in srgb, var(--pa) 70%, transparent), transparent),
+    radial-gradient(40% 120% at 70% 50%, color-mix(in srgb, var(--pc) 70%, transparent), transparent);
+  width: 200%;
+  animation: fxp-drift 6s ease-in-out infinite alternate;
+}
+
+@keyframes fxp-drift {
+  to { transform: translateX(-50%); }
+}
+
+/* Winter: snow falls. */
+.fxp[data-p="winter"] .fxp-fx {
+  background-image:
+    radial-gradient(circle, #fff 1px, transparent 1.6px),
+    radial-gradient(circle, color-mix(in srgb, #fff 70%, transparent) 1px, transparent 1.6px);
+  background-size: 22px 17px, 31px 23px;
+  background-position: 0 0, 9px 5px;
+  inset: -34px 0 0 0;
+  animation: fxp-snow 4s linear infinite;
+}
+
+@keyframes fxp-snow {
+  to { transform: translateY(34px); }
+}
+
+/* Calm: just breathing. */
+.fxp[data-p="calm"] {
+  animation: fxp-breathe 3.5s ease-in-out infinite;
+}
+
+@keyframes fxp-breathe {
+  50% { box-shadow: 0 0 0 1px var(--pa), 0 0 12px color-mix(in srgb, var(--pa) 70%, transparent); }
+}
+
+.fxp[data-p="none"] > i {
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fxp *,
+  .fxp {
+    animation: none !important;
+  }
+}

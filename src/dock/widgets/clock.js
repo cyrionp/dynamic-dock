@@ -150,7 +150,7 @@ const wmo = (code) => WMO.find(([codes]) => codes.includes(code)) ?? [[], "ðŸŒ¡ï
 
 const REFRESH_MS = 30 * 60_000;
 
-async function fetchWeather(city, unit) {
+export async function fetchWeather(city, unit) {
   const key = `weather:${city.toLowerCase()}:${unit}`;
   const cached = load(key, null);
   if (cached && Date.now() - cached.at < REFRESH_MS) return cached;
@@ -161,7 +161,7 @@ async function fetchWeather(city, unit) {
   const q = new URLSearchParams({
     latitude: place.latitude,
     longitude: place.longitude,
-    current: "temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code",
+    current: "temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day",
     daily: "weather_code,temperature_2m_max,temperature_2m_min",
     timezone: "auto",
     forecast_days: "4",

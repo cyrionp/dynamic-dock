@@ -18,6 +18,7 @@ import {
   newUid,
 } from "../lib/config.js";
 import { THEMES, themeColors } from "../lib/themes.js";
+import { FX_PRESETS, EFFECTS_OFF, presetEffects, matchesPreset } from "../lib/effects.js";
 import { setLang, t, LANGUAGES } from "../lib/i18n.js";
 import { icon } from "../lib/icons.js";
 import { escapeHtml, debounce, baseName } from "../lib/util.js";
@@ -89,6 +90,7 @@ const SECTIONS = [
   ["general", "sliders", "General"],
   ["look", "palette", "Appearance"],
   ["motion", "sparkle", "Animations"],
+  ["effects", "wand", "Live effects"],
   ["cat", "cat", "Cat"],
   ["bars", "layers", "Bars & widgets"],
   ["launcher", "search", "Launcher"],
@@ -182,6 +184,79 @@ function motion() {
       ${row(t("Switching bars"), select("motion.switchStyle", { slide: "Slide", fade: "Fade", zoom: "Zoom", flip: "Flip", rise: "Rise", none: "None" }))}
       ${row(t("Animation speed"), range("motion.speed", 0.5, 2, 0.1, "×"), t("Higher is faster."))}
       ${row(t("Reduce motion"), toggle("motion.reduce"), t("Turns animations off almost entirely."))}
+    </div>`;
+}
+
+/* ---------- live effects ---------- */
+
+function presetCard(p) {
+  const on = matchesPreset(config.effects, p);
+  const [bg, a, b] = p.preview;
+  return `<button class="theme fxp-card ${on ? "is-on" : ""}" data-fx-preset="${p.id}">
+      <span class="fxp" data-p="${p.id}" style="--pb:${bg};--pa:${a};--pc:${b}"><span class="fxp-fx"></span><i></i><i></i><i></i><i></i></span>
+      <b>${escapeHtml(t(p.name))}</b><small>${escapeHtml(t(p.blurb))}</small></button>`;
+}
+
+function effectsPage() {
+  const fx = config.effects;
+  const off = fx.enabled ? "" : " is-off";
+  const none = !Object.keys(EFFECTS_OFF).some((k) => typeof EFFECTS_OFF[k] === "boolean" && fx[k]) && fx.notify === "off";
+  const sub = (show, html) => (show ? html : "");
+  const weatherWidget = config.bars.flatMap((b) => ZONES.flatMap((z) => b.items[z])).find((x) => x.type === "weather" && x.opts.city);
+  return `<h2>${t("Live effects")}</h2>
+    <p class="lead">${t("Moving backgrounds, glowing edges and icons that come alive. Turn on any you like, or pick an animated theme that combines them.")}</p>
+    <div class="card">
+      ${row(t("Live effects"), toggle("effects.enabled"), t("They stop by themselves while the dock is hidden, a full-screen app is open or Reduce motion is on, and run on the graphics card."))}
+    </div>
+    <div class="cat-opts${off}">
+    <h3>${t("Animated themes")}</h3>
+    <div class="themes fx-presets">
+      ${FX_PRESETS.map(presetCard).join("")}
+      <button class="theme fxp-card ${none ? "is-on" : ""}" data-fx-preset="none">
+        <span class="fxp" data-p="none" style="--pb:#1b1e27;--pa:#7c9cff;--pc:#7c9cff"><span class="fxp-fx"></span><i></i><i></i><i></i><i></i></span>
+        <b>${t("Still")}</b><small>${t("Every effect off")}</small></button>
+    </div>
+    <p class="row-hint fx-note">${t("A theme turns its effects on and the others off; most also change the colours. You can still change each one below.")}</p>
+    <h3>${t("Background")}</h3>
+    <div class="card">
+      ${row(t("Flowing gradient"), toggle("effects.gradient"), t("Colours slowly slide along the bar."))}
+      ${row(t("Aurora"), toggle("effects.aurora"), t("Northern lights wave behind the icons."))}
+      ${row(t("Floating particles"), toggle("effects.particles"))}
+      ${sub(fx.particles, row(t("Particles"), select("effects.particleKind", { dust: "Dust", stars: "Stars", snow: "Snow", leaves: "Leaves" })))}
+      ${sub(fx.particles || fx.weather, row(t("How many"), range("effects.amount", 0.5, 2, 0.1, "×")))}
+      ${row(t("Shimmer"), toggle("effects.shimmer"), t("A light sweeps over the glass now and then."))}
+      ${row(t("Breathe with the wallpaper"), toggle("effects.wallpaper"), t("Takes your wallpaper's colour and slowly glows with it."))}
+    </div>
+    <h3>${t("Edge and frame")}</h3>
+    <div class="card">
+      ${row(t("Spinning neon line"), toggle("effects.neon"))}
+      ${sub(fx.neon, row(t("Colours"), select("effects.neonColors", { rainbow: "RGB rainbow", accent: "Accent colour" })))}
+      ${row(t("Breathing glow"), toggle("effects.breathe"), t("A soft glow that slowly comes and goes."))}
+      ${row(t("Edge in the active app's colour"), toggle("effects.appColor"), t("Taken from the icon of the app you're using."))}
+      ${row(t("Glitch"), toggle("effects.glitch"), t("A short digital flicker every few seconds."))}
+    </div>
+    <h3>${t("Icons")}</h3>
+    <div class="card">
+      ${row(t("Icons float gently"), toggle("effects.float"))}
+      ${row(t("Running dots pulse"), toggle("effects.pulse"))}
+      ${row(t("On a new notification"), select("effects.notify", { off: "Nothing", bounce: "Jump", shake: "Shake" }))}
+      ${row(t("Wave when the pointer arrives"), toggle("effects.wave"), t("The icons ripple outwards from the pointer."))}
+    </div>
+    <h3>${t("Reacting to things")}</h3>
+    <div class="card">
+      ${row(t("Equalizer while music plays"), toggle("effects.music"))}
+      ${row(t("Colour by the time of day"), toggle("effects.timeOfDay"), t("Dawn, day, sunset and night each have their own tint."))}
+      ${row(t("Weather effects"), toggle("effects.weather"), t("Rain, snow, clouds, lightning or sunshine, as it is outside."))}
+      ${sub(fx.weather, row(t("City"), text("effects.weatherCity", weatherWidget?.opts.city || t("e.g. Istanbul")), weatherWidget ? t("Empty uses the Weather widget's city.") : ""))}
+      ${row(t("Edge colour by the load"), toggle("effects.load"), t("Green when calm, turning red as the computer gets busy."))}
+      ${sub(fx.load, row(t("Watch"), select("effects.loadSource", { cpu: "Processor", ram: "Memory", both: "Both" })))}
+    </div>
+    <h3>${t("Performance")}</h3>
+    <div class="card">
+      ${row(t("Run effects"), select("effects.when", { always: "Always", hover: "Only while the pointer is on the dock" }), t("Only on hover uses no power at all the rest of the time."))}
+      ${row(t("Effect speed"), range("effects.speed", 0.5, 2, 0.1, "×"), t("Higher is faster."))}
+      ${row(t("Strength"), range("effects.strength", 0.3, 1.5, 0.05, "×"))}
+    </div>
     </div>`;
 }
 
@@ -489,7 +564,7 @@ function updates() {
 
 function render() {
   const scroll = document.querySelector(".content")?.scrollTop ?? 0;
-  const body = { general, look, motion, cat, bars, launcher, hotkeys, updates }[section]();
+  const body = { general, look, motion, effects: effectsPage, cat, bars, launcher, hotkeys, updates }[section]();
   app.innerHTML = `<nav class="side">
       <div class="brand"><span class="logo"></span><div><b>Dynamic Dock</b><small>${t("Settings")}</small></div></div>
       ${SECTIONS.map(([id, ic, label]) => `<button class="nav ${id === section ? "is-on" : ""}" data-section="${id}">${icon(ic)}<span>${t(label)}</span></button>`).join("")}
@@ -617,6 +692,12 @@ app.addEventListener("click", async (e) => {
   if ("catMeow" in d) {
     const { meow } = await import("../dock/cat-sound.js");
     return meow("meow", config.cat.volume);
+  }
+  if (d.fxPreset) {
+    const p = FX_PRESETS.find((x) => x.id === d.fxPreset);
+    Object.assign(config.effects, p ? presetEffects(p) : EFFECTS_OFF, { enabled: true });
+    if (p?.theme) config.look.theme = p.theme;
+    return changed({ rerender: true });
   }
   if (d.theme) {
     config.look.theme = d.theme;
@@ -850,7 +931,7 @@ app.addEventListener("change", async (e) => {
   if (!el.dataset.path) return;
   if (el.type === "checkbox") {
     setByPath(el.dataset.path, el.checked);
-    return changed({ rerender: el.dataset.path.startsWith("@") || el.dataset.path === "cat.enabled" || el.dataset.path === "palette.enabled" });
+    return changed({ rerender: el.dataset.path.startsWith("@") || el.dataset.path === "cat.enabled" || el.dataset.path === "palette.enabled" || el.dataset.path.startsWith("effects.") });
   }
   if (el.tagName === "SELECT") {
     // Number settings stay numbers ("How many to keep").

@@ -14,6 +14,7 @@ import { WIDGETS } from "./widgets/index.js";
 import { pinFromTaskbar } from "./widgets/apps.js";
 import { env as envSource } from "./data.js";
 import { createCat } from "./cat.js";
+import { createEffects } from "./effects.js";
 import { checkOnLaunch, onUpdate, installUpdate, readVersion } from "../lib/updates.js";
 import {
   openPopup,
@@ -44,6 +45,8 @@ let forcedHidden = false; // the "toggle dock" hotkey
 let magnifyPaused = false;
 let cat = null; // the dock cat, on the main screen's dock
 
+const effects = createEffects({ root, dock });
+
 if (!inTauri) document.body.classList.add("is-demo");
 
 /* ---------- look ---------- */
@@ -61,6 +64,7 @@ function applyConfig() {
   root.dataset.hover = motion.hover;
   root.dataset.switch = motion.switchStyle;
   customCss.textContent = look.customCss || "";
+  effects.update(config, root.dataset.reduce === "true");
   setPlacement({ top: shell.position === "top" });
   setTooltips(behavior.tooltips);
   call("set_tray_labels", {
@@ -170,6 +174,7 @@ function buildBar(i, out) {
   const last = pills[pills.length - 1];
   if (last) last.insertAdjacentHTML("beforeend", dotsHtml());
   else el.innerHTML = `<div class="slot slot-center"><div class="pill">${dotsHtml() || `<span class="empty-bar">${t("This bar is empty")}</span>`}</div></div>`;
+  effects.decorate(el);
   return el;
 }
 
@@ -352,6 +357,7 @@ function setHovering(on) {
   if (hovering === on) return;
   hovering = on;
   dock.classList.toggle("is-hover", on);
+  effects.setState({ hovering: on });
   if (!on) {
     resetMagnify();
     hideTip();
@@ -379,6 +385,7 @@ function updateHidden() {
   hideTimer = setTimeout(() => {
     hidden = want;
     dock.classList.toggle("is-hidden", hidden);
+    effects.setState({ hidden });
     if (hidden) closePopup();
     scheduleHits();
   }, delay);
@@ -615,6 +622,7 @@ async function boot() {
     const lookChanged = next.light !== env.light || next.accent !== env.accent;
     env = next;
     if (lookChanged) applyLook(root, config.look, env);
+    effects.setState({ fullscreen: Boolean(env.fullscreen) });
     updateHidden();
   });
 

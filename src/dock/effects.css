@@ -1,0 +1,593 @@
+/* ==========================================================================
+   Live effects (effects.js). Everything that moves animates only
+   `transform`/`translate`/`rotate`/`scale` or `opacity`, so the GPU
+   compositor does the work. --fx-speed scales durations, --fx-strength
+   the opacity of the layers.
+   ========================================================================== */
+
+:root {
+  --fx-speed: 1;
+  --fx-strength: 1;
+  /* What particles and light are drawn in: white on dark, the accent on light. */
+  --fx-ink: #fff;
+  --fx-app: var(--accent);
+  --fx-wall: var(--accent);
+  --fx-load: hsl(140 90% 55%);
+  --fx-load-a: 0.3;
+  --fx-tod: #7cc8ff;
+}
+
+:root[data-light="true"] {
+  --fx-ink: color-mix(in srgb, var(--accent) 80%, #000);
+}
+
+/* Paused: dock hidden, a full-screen app, window not visible, or "only on
+   hover" and the pointer is elsewhere. */
+:root[data-fx-paused="true"] :is(.fx, .fx-halo, .fx-halo *, .fx *),
+:root[data-fx-paused="true"] :is(.cell-icon > img, .cell-icon > svg, .btn > .ic, .cell-ind i) {
+  animation-play-state: paused !important;
+}
+
+.fx,
+.fx-halo {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* Above the background (.pill::before), under the icons and the border. */
+.fx {
+  z-index: -1;
+  overflow: hidden;
+  contain: strict;
+}
+
+/* Outside glows: under the background, so only the halo shows. */
+.fx-halo {
+  z-index: -2;
+}
+
+.fx i,
+.fx b,
+.fx-halo i {
+  position: absolute;
+  display: block;
+}
+
+/* ---------- 1. flowing gradient ---------- */
+
+.fx-grad {
+  inset: 0 auto 0 0;
+  width: 300%;
+  background: linear-gradient(
+    100deg,
+    color-mix(in srgb, var(--accent) 55%, transparent),
+    color-mix(in srgb, #00e1ff 45%, transparent),
+    color-mix(in srgb, #ff3df2 45%, transparent),
+    color-mix(in srgb, var(--accent) 55%, transparent),
+    color-mix(in srgb, #00e1ff 45%, transparent),
+    color-mix(in srgb, #ff3df2 45%, transparent),
+    color-mix(in srgb, var(--accent) 55%, transparent)
+  );
+  opacity: calc(0.32 * var(--fx-strength));
+  will-change: transform;
+  animation: fx-flow calc(18s * var(--fx-speed)) linear infinite;
+}
+
+@keyframes fx-flow {
+  to { transform: translateX(-50%); }
+}
+
+/* ---------- 2. aurora ---------- */
+
+.fx-aurora {
+  inset: 0;
+  opacity: calc(0.55 * var(--fx-strength));
+}
+
+.fx-aurora b {
+  width: 45%;
+  height: 260%;
+  top: -80%;
+  border-radius: 50%;
+  filter: blur(18px);
+  will-change: transform;
+  animation: fx-aurora calc(16s * var(--fx-speed)) ease-in-out infinite alternate;
+}
+
+.fx-aurora b:nth-child(1) {
+  left: -10%;
+  background: radial-gradient(closest-side, #5dffb0, transparent);
+}
+
+.fx-aurora b:nth-child(2) {
+  left: 30%;
+  background: radial-gradient(closest-side, #7c5cff, transparent);
+  animation-duration: calc(21s * var(--fx-speed));
+  animation-delay: -6s;
+}
+
+.fx-aurora b:nth-child(3) {
+  left: 62%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 80%, #2de2e6), transparent);
+  animation-duration: calc(25s * var(--fx-speed));
+  animation-delay: -12s;
+}
+
+@keyframes fx-aurora {
+  0% { transform: translateX(-18%) skewX(-12deg) scaleY(0.9); }
+  50% { transform: translateX(12%) skewX(10deg) scaleY(1.1); }
+  100% { transform: translateX(30%) skewX(-6deg) scaleY(0.95); }
+}
+
+/* ---------- 3. particles (and the weather's rain, snow and stars) ---------- */
+
+.fx-parts {
+  inset: 0;
+  opacity: var(--fx-strength);
+}
+
+.fx-parts b {
+  left: var(--x);
+  top: var(--y);
+  width: calc(3px * var(--z));
+  height: calc(3px * var(--z));
+  border-radius: 50%;
+  background: var(--fx-ink);
+  will-change: transform, opacity;
+  animation: fx-dust calc(var(--d) * var(--fx-speed)) linear var(--delay) infinite;
+}
+
+/* Dust: drifts up and fades. */
+@keyframes fx-dust {
+  0% { transform: translate(0, calc(var(--bar-h) * 0.6)); opacity: 0; }
+  20% { opacity: 0.55; }
+  80% { opacity: 0.4; }
+  100% { transform: translate(var(--dx), calc(var(--bar-h) * -0.8)); opacity: 0; }
+}
+
+/* Stars: stay and twinkle. */
+.fx-parts[data-kind="stars"] b {
+  width: calc(2px * var(--z));
+  height: calc(2px * var(--z));
+  box-shadow: 0 0 4px var(--fx-ink);
+  animation-name: fx-twinkle;
+  animation-timing-function: ease-in-out;
+}
+
+@keyframes fx-twinkle {
+  0%, 100% { opacity: 0.1; transform: scale(0.6); }
+  50% { opacity: 0.9; transform: scale(1.2); }
+}
+
+/* Snow: falls with a sway. */
+.fx-parts:is([data-kind="snow"], [data-kind="flakes"]) b {
+  top: 0;
+  opacity: 0.85;
+  animation-name: fx-snow;
+}
+
+@keyframes fx-snow {
+  0% { transform: translate(0, -8px); }
+  50% { transform: translate(var(--dx), calc(var(--bar-h) * 0.5)); }
+  100% { transform: translate(calc(var(--dx) * -0.5), calc(var(--bar-h) + 8px)); }
+}
+
+/* Leaves: tumble down in autumn colours. */
+.fx-parts[data-kind="leaves"] b {
+  top: 0;
+  width: calc(7px * var(--z));
+  height: calc(4px * var(--z));
+  border-radius: 0 80% 0 80%;
+  background: hsl(calc(18deg + var(--h) * 70deg) 80% 55%);
+  opacity: 0.85;
+  animation-name: fx-leaf;
+}
+
+@keyframes fx-leaf {
+  0% { transform: translate(0, -10px) rotate(0deg); }
+  50% { transform: translate(var(--dx), calc(var(--bar-h) * 0.5)) rotate(var(--r)); }
+  100% { transform: translate(calc(var(--dx) * 2), calc(var(--bar-h) + 10px)) rotate(calc(var(--r) * 2)); }
+}
+
+/* Rain: quick slanted streaks. */
+.fx-parts[data-kind="rain"] b {
+  top: 0;
+  width: 1px;
+  height: calc(9px * var(--z));
+  border-radius: 1px;
+  background: linear-gradient(transparent, color-mix(in srgb, #9fd3ff 85%, transparent));
+  rotate: 12deg;
+  animation-name: fx-rain;
+}
+
+@keyframes fx-rain {
+  from { transform: translate(0, -14px); opacity: 0.8; }
+  to { transform: translate(-6px, calc(var(--bar-h) + 6px)); opacity: 0.8; }
+}
+
+/* ---------- 4. shimmer: a light sweep over the glass ---------- */
+
+.fx-shine {
+  inset: -20% auto -20% 0;
+  width: 30%;
+  background: linear-gradient(100deg, transparent, color-mix(in srgb, #fff 28%, transparent) 45%, color-mix(in srgb, #fff 8%, transparent) 55%, transparent);
+  opacity: var(--fx-strength);
+  will-change: transform;
+  transform: translateX(-120%) skewX(-18deg);
+  animation: fx-shine calc(7s * var(--fx-speed)) var(--ease) infinite;
+}
+
+@keyframes fx-shine {
+  0%, 55% { transform: translateX(-120%) skewX(-18deg); }
+  100% { transform: translateX(460%) skewX(-18deg); }
+}
+
+/* ---------- 5. breathing with the wallpaper's colour ---------- */
+
+.fx-wall {
+  inset: 0;
+  background: radial-gradient(120% 180% at 50% 120%, var(--fx-wall), transparent 70%);
+  will-change: opacity;
+  animation: fx-breath calc(7s * var(--fx-speed)) ease-in-out infinite;
+  --fx-lo: calc(0.12 * var(--fx-strength));
+  --fx-hi: calc(0.45 * var(--fx-strength));
+}
+
+@keyframes fx-breath {
+  0%, 100% { opacity: var(--fx-lo, 0.2); }
+  50% { opacity: var(--fx-hi, 0.6); }
+}
+
+/* ---------- 6. spinning neon / RGB edge ---------- */
+
+.fx-ring {
+  inset: 0;
+  border-radius: inherit;
+  padding: 2px;
+  overflow: hidden;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: min(1, calc(0.9 * var(--fx-strength)));
+}
+
+.fx-ring-spin {
+  left: 50%;
+  top: 50%;
+  width: var(--fx-diag, 400px);
+  height: var(--fx-diag, 400px);
+  margin: calc(var(--fx-diag, 400px) / -2) 0 0 calc(var(--fx-diag, 400px) / -2);
+  background: conic-gradient(from 0deg, transparent 0 35%, color-mix(in srgb, var(--accent) 60%, transparent) 60%, var(--accent) 72%, #fff 78%, var(--accent) 84%, transparent 95%);
+  will-change: transform;
+  animation: fx-spin calc(5s * var(--fx-speed)) linear infinite;
+}
+
+:root[data-fx-neon-colors="rainbow"] .fx-ring-spin {
+  background: conic-gradient(#ff004c, #ff9900, #fcee0a, #33ff66, #00f0ff, #3d5cff, #c03dff, #ff004c);
+  animation-duration: calc(4s * var(--fx-speed));
+}
+
+@keyframes fx-spin {
+  to { transform: rotate(1turn); }
+}
+
+/* ---------- 7. breathing glow ---------- */
+
+.fx-breathe {
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent), 0 0 18px 2px color-mix(in srgb, var(--accent) 55%, transparent);
+  will-change: opacity;
+  animation: fx-breath calc(4.5s * var(--fx-speed)) ease-in-out infinite;
+  --fx-lo: calc(0.15 * var(--fx-strength));
+  --fx-hi: min(1, calc(0.85 * var(--fx-strength)));
+}
+
+/* ---------- 8. & 16. edge in the app's colour / by the load ---------- */
+
+.fx-edge {
+  inset: 0;
+  border-radius: inherit;
+  transition: border-color 0.8s ease, box-shadow 0.8s ease, opacity 0.8s ease;
+}
+
+.fx-app {
+  border: 1.5px solid color-mix(in srgb, var(--fx-app) 80%, transparent);
+  box-shadow: inset 0 0 14px color-mix(in srgb, var(--fx-app) 35%, transparent);
+  opacity: min(1, calc(0.85 * var(--fx-strength)));
+}
+
+.fx-load {
+  border: 1.5px solid var(--fx-load);
+  box-shadow: inset 0 0 12px color-mix(in srgb, var(--fx-load) 40%, transparent);
+  opacity: min(1, calc(var(--fx-load-a) * var(--fx-strength)));
+}
+
+:root[data-fx-hot="true"] .fx-load {
+  animation: fx-hot calc(1.2s * var(--fx-speed)) ease-in-out infinite;
+}
+
+@keyframes fx-hot {
+  50% { opacity: 0.35; }
+}
+
+/* ---------- glitch (Cyberpunk) ---------- */
+
+.fx-glitch {
+  inset: 0;
+}
+
+.fx-glitch b {
+  left: 0;
+  right: 0;
+  height: 3px;
+  opacity: 0;
+  mix-blend-mode: screen;
+  will-change: transform, opacity;
+  animation: fx-glitch calc(6s * var(--fx-speed)) steps(1) infinite;
+}
+
+.fx-glitch b:nth-child(1) { top: 22%; background: #00f0ff; }
+.fx-glitch b:nth-child(2) { top: 55%; height: 2px; background: #ff2fd0; animation-delay: -2.3s; }
+.fx-glitch b:nth-child(3) { top: 78%; background: #fcee0a; animation-delay: -4.1s; }
+
+@keyframes fx-glitch {
+  0%, 88%, 100% { opacity: 0; transform: translateX(0); }
+  89% { opacity: 0.9; transform: translateX(-6%) scaleX(0.6); }
+  91% { opacity: 0.6; transform: translateX(8%) scaleX(0.4); }
+  93% { opacity: 0.9; transform: translateX(-2%) scaleX(0.8); }
+  95% { opacity: 0; }
+}
+
+:root[data-fx-glitch="true"]:not([data-fx-paused="true"]) .pill > .zone,
+:root[data-fx-glitch="true"]:not([data-fx-paused="true"]) .pill > .it {
+  animation: fx-jitter calc(6s * var(--fx-speed)) steps(1) infinite;
+}
+
+@keyframes fx-jitter {
+  0%, 89%, 100% { translate: 0 0; }
+  90% { translate: -1.5px 0; }
+  92% { translate: 1.5px 0; }
+  94% { translate: 0 0; }
+}
+
+/* ---------- 13. equalizer while music plays ---------- */
+
+.fx .fx-eq {
+  inset: auto 6px 0 6px;
+  height: 60%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+:root[data-fx-playing="true"] .fx-eq {
+  opacity: calc(0.38 * var(--fx-strength));
+}
+
+.fx .fx-eq b {
+  position: relative;
+  width: 3px;
+  height: 100%;
+  border-radius: 2px 2px 0 0;
+  background: linear-gradient(to top, var(--accent), color-mix(in srgb, var(--accent) 20%, transparent));
+  transform-origin: 50% 100%;
+  transform: scaleY(0.08);
+}
+
+:root[data-fx-playing="true"] .fx-eq b {
+  will-change: transform;
+  animation: fx-eq calc(var(--d) * var(--fx-speed)) ease-in-out var(--delay) infinite alternate;
+}
+
+@keyframes fx-eq {
+  from { transform: scaleY(0.08); }
+  to { transform: scaleY(var(--h)); }
+}
+
+/* ---------- 14. colour by the time of day ---------- */
+
+.fx-tod {
+  inset: 0;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--fx-tod) 70%, transparent), transparent 45%, transparent 55%, color-mix(in srgb, var(--fx-tod) 70%, transparent));
+  opacity: calc(0.3 * var(--fx-strength));
+  transition: opacity 2s ease;
+}
+
+:root[data-fx-tod="dawn"] { --fx-tod: #ffb36b; }
+:root[data-fx-tod="day"] { --fx-tod: #6cc8ff; }
+:root[data-fx-tod="dusk"] { --fx-tod: #ff6b8b; }
+:root[data-fx-tod="night"] { --fx-tod: #4a4fe0; }
+
+/* ---------- 15. weather ---------- */
+
+.fx-weather {
+  inset: 0;
+}
+
+.fx-weather > * {
+  display: none !important;
+}
+
+.fx-weather > .fx-parts {
+  display: block !important;
+}
+
+/* Sun: a warm glow that turns slowly. */
+:root[data-fx-weather="sun"] .fx-sun {
+  display: block !important;
+  right: 6%;
+  top: 50%;
+  width: calc(var(--bar-h) * 2.6);
+  height: calc(var(--bar-h) * 2.6);
+  margin-top: calc(var(--bar-h) * -1.3);
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, color-mix(in srgb, #ffd36b 70%, transparent), transparent 60%),
+    repeating-conic-gradient(color-mix(in srgb, #ffe08a 30%, transparent) 0 6deg, transparent 6deg 22deg);
+  -webkit-mask: radial-gradient(closest-side, #000 30%, transparent);
+  mask: radial-gradient(closest-side, #000 30%, transparent);
+  opacity: calc(0.55 * var(--fx-strength));
+  will-change: transform;
+  animation: fx-spin calc(40s * var(--fx-speed)) linear infinite;
+}
+
+/* Clouds and fog: soft shapes drifting across. */
+:root:is([data-fx-weather="cloud"], [data-fx-weather="fog"], [data-fx-weather="rain"], [data-fx-weather="storm"]) .fx-cloud {
+  display: block !important;
+  top: -30%;
+  width: 40%;
+  height: 160%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, #c9d3e0 55%, transparent), transparent);
+  filter: blur(6px);
+  opacity: calc(0.45 * var(--fx-strength));
+  will-change: transform;
+  animation: fx-drift calc(38s * var(--fx-speed)) linear infinite;
+}
+
+:root[data-fx-weather="fog"] .fx-cloud {
+  width: 70%;
+  opacity: calc(0.6 * var(--fx-strength));
+}
+
+.fx-cloud + .fx-cloud {
+  animation-delay: calc(-19s * var(--fx-speed)) !important;
+  top: 10%;
+}
+
+@keyframes fx-drift {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(260%); }
+}
+
+/* Thunder: a flash every so often. */
+:root[data-fx-weather="storm"] .fx-flash {
+  display: block !important;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  will-change: opacity;
+  animation: fx-flash calc(9s * var(--fx-speed)) linear infinite;
+}
+
+@keyframes fx-flash {
+  0%, 90%, 93%, 100% { opacity: 0; }
+  91% { opacity: calc(0.55 * var(--fx-strength)); }
+  92% { opacity: 0.05; }
+  92.5% { opacity: calc(0.35 * var(--fx-strength)); }
+}
+
+/* ---------- 9. icons float ---------- */
+
+:root[data-fx-float="true"] :is(.cell-icon > img, .cell-icon > svg, .btn > .ic) {
+  animation: fx-float calc(3.6s * var(--fx-speed)) ease-in-out infinite alternate;
+}
+
+:root[data-fx-float="true"] .it:nth-child(3n + 2) :is(.cell-icon > img, .cell-icon > svg, .btn > .ic),
+:root[data-fx-float="true"] .cell:nth-child(3n + 2) :is(.cell-icon > img, .cell-icon > svg) {
+  animation-delay: -1.2s;
+}
+
+:root[data-fx-float="true"] .it:nth-child(3n) :is(.cell-icon > img, .cell-icon > svg, .btn > .ic),
+:root[data-fx-float="true"] .cell:nth-child(3n) :is(.cell-icon > img, .cell-icon > svg) {
+  animation-delay: -2.4s;
+}
+
+@keyframes fx-float {
+  from { transform: translateY(1px); }
+  to { transform: translateY(-2.5px); }
+}
+
+/* ---------- 10. running dots pulse ---------- */
+
+:root[data-fx-pulse="true"] .cell.is-running .cell-ind i {
+  animation: fx-pulse calc(2.4s * var(--fx-speed)) ease-in-out infinite;
+}
+
+:root[data-fx-pulse="true"] .cell.is-active .cell-ind i {
+  box-shadow: 0 0 6px var(--accent);
+}
+
+@keyframes fx-pulse {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.35); }
+}
+
+/* ---------- 11. a new notification ---------- */
+
+:root[data-fx-notify="bounce"] .cell.is-notified .cell-icon {
+  animation: fx-jump calc(0.8s * var(--fx-speed)) var(--ease) 2;
+}
+
+:root[data-fx-notify="bounce"][data-position="top"] .cell.is-notified .cell-icon {
+  animation-name: fx-jump-down;
+}
+
+:root[data-fx-notify="shake"] .cell.is-notified .cell-icon {
+  animation: fx-shake calc(0.7s * var(--fx-speed)) ease-in-out 2;
+}
+
+:root:not([data-fx-notify="off"]) .cell.is-notified .cell-badge {
+  animation: fx-badge 0.5s var(--spring);
+}
+
+@keyframes fx-jump {
+  0%, 100% { translate: 0 0; }
+  35% { translate: 0 -30%; }
+  60% { translate: 0 0; }
+  78% { translate: 0 -9%; }
+}
+
+@keyframes fx-jump-down {
+  0%, 100% { translate: 0 0; }
+  35% { translate: 0 30%; }
+  60% { translate: 0 0; }
+  78% { translate: 0 9%; }
+}
+
+@keyframes fx-shake {
+  0%, 100% { rotate: 0deg; }
+  15% { rotate: -14deg; }
+  30% { rotate: 12deg; }
+  45% { rotate: -9deg; }
+  60% { rotate: 6deg; }
+  75% { rotate: -3deg; }
+}
+
+@keyframes fx-badge {
+  from { scale: 0.2; }
+}
+
+/* ---------- 12. a wave from the pointer ---------- */
+
+:is(.cell, .btn).fx-wave .cell-icon,
+.btn.fx-wave {
+  animation: fx-wave 0.55s var(--ease) var(--fx-wd, 0s) 1 both;
+}
+
+:root[data-position="top"] :is(.cell, .btn).fx-wave .cell-icon,
+:root[data-position="top"] .btn.fx-wave {
+  animation-name: fx-wave-down;
+}
+
+@keyframes fx-wave {
+  0%, 100% { translate: 0 0; }
+  40% { translate: 0 -5px; }
+  70% { translate: 0 1px; }
+}
+
+@keyframes fx-wave-down {
+  0%, 100% { translate: 0 0; }
+  40% { translate: 0 5px; }
+  70% { translate: 0 -1px; }
+}
+
+/* Reduced motion or effects off: nothing of this runs. */
+:root[data-fx="false"] :is(.fx, .fx-halo) {
+  display: none;
+}

@@ -23,6 +23,8 @@ export const THEMES = [
   { id: "sakura", name: "Sakura", blurb: "Blossom pink, light", bg: "#fff1f5", pop: "#fff8fa", fg: "#3a2430", muted: "rgba(58,36,48,.58)", accent: "#e0578a", line: "rgba(224,87,138,.16)", hover: "rgba(224,87,138,.08)" },
   { id: "amoled", name: "AMOLED", blurb: "Pure black, saves power on OLED", bg: "#000000", pop: "#0a0a0a", fg: "#ffffff", muted: "rgba(255,255,255,.55)", accent: "#4cc2ff", line: "rgba(255,255,255,.12)", hover: "rgba(255,255,255,.08)" },
   { id: "aurora", name: "Aurora", blurb: "Violet and green night sky", bg: "linear-gradient(120deg,#151030,#10283a 60%,#0f3a33)", pop: "#161a33", fg: "#f0f4ff", muted: "rgba(240,244,255,.6)", accent: "#8ef0b5", line: "rgba(142,240,181,.18)", hover: "rgba(142,240,181,.1)" },
+  { id: "winter", name: "Winter", blurb: "Frosty blue night, made for snow", bg: "linear-gradient(160deg,#14202e,#1c2f44 70%,#24405a)", pop: "#172636", fg: "#eef8ff", muted: "rgba(238,248,255,.62)", accent: "#9ad8ff", line: "rgba(154,216,255,.2)", hover: "rgba(154,216,255,.1)" },
+  { id: "cyberpunk", name: "Cyberpunk", blurb: "Night city yellow and cyan", bg: "linear-gradient(120deg,#0b0b12,#16101f 55%,#0a1a22)", pop: "#121018", fg: "#f4f7ff", muted: "rgba(244,247,255,.6)", accent: "#fcee0a", line: "rgba(0,240,255,.28)", hover: "rgba(252,238,10,.1)", glow: true },
 ];
 
 export const themeById = (id) => THEMES.find((t) => t.id === id) ?? THEMES[1];
