@@ -98,6 +98,7 @@ const SECTIONS = [
   ["cat", "cat", "Cat"],
   ["bars", "layers", "Bars & widgets"],
   ["launcher", "search", "Launcher"],
+  ["youtube", "youtube", "YouTube audio"],
   ["hotkeys", "keyboard", "Shortcuts"],
   ["updates", "download", "Updates & about"],
 ];
@@ -676,6 +677,56 @@ function launcher() {
     </div>`;
 }
 
+/* ---------- YouTube audio ---------- */
+
+let yt = null; // the player's state, from Rust
+
+function youtubePage() {
+  const y = yt || {};
+  const tl = y.tools || {};
+  const on = config.youtube.enabled;
+  const light = config.youtube.engine !== "official";
+  let tools;
+  if (tl.busy) tools = t("Getting {what} ready… {percent}%", { what: tl.step === "deno" ? "Deno" : "yt-dlp", percent: tl.percent || 0 });
+  else if (tl.error) tools = t("Couldn't get the helpers: {error}", { error: tl.error });
+  else if (tl.installed) tools = tl.version ? t("Ready (yt-dlp {version})", { version: tl.version }) : t("Ready");
+  else tools = t("Not downloaded yet. The first link downloads them.");
+  const signed = y.signedIn == null ? t("Unknown until something plays") : y.signedIn ? t("Signed in") : t("Not signed in: YouTube may play ads");
+  return `<h2>${t("YouTube audio")}</h2>
+    <p class="lead">${t("Podcasts, talks and stand-up as sound only: paste a YouTube link (or copy it and click the YouTube widget) and it plays from the dock, with no browser tab. Pause, skip and seek from the dock or with your keyboard's media keys.")}</p>
+    <div class="card">
+      ${row(t("YouTube audio"), toggle("youtube.enabled"), t("Add the YouTube audio widget to a bar in Bars & widgets."))}
+    </div>
+    <div class="cat-opts${on ? "" : " is-off"}">
+    <h3>${t("How it plays")}</h3>
+    <div class="card">
+      ${row(t("Engine"), select("youtube.engine", { light: "Light (recommended)", official: "Official (YouTube player)" }), light ? t("yt-dlp finds the video's sound and Windows' own player plays it: about 20 MB while playing, nothing while idle. No ads, since ads come with YouTube's player.") : t("YouTube's own player in a hidden window, signed in with your account: Premium, history and Watch Later work as usual. Uses 200–400 MB while playing."))}
+      ${row(t("Continue where I left off"), toggle("youtube.resume"), t("Each video remembers where it stopped, on this computer only."))}
+      ${row(t("Speed"), select("youtube.rate", { 0.75: "0.75×", 1: "1×", 1.25: "1.25×", 1.5: "1.5×", 1.75: "1.75×", 2: "2×" }))}
+    </div>
+    ${
+      light
+        ? `<h3>${t("Helpers")}</h3>
+    <div class="card">
+      ${row("yt-dlp + Deno", `<span class="row-hint">${escapeHtml(tools)}</span>`, t("Open source programs from their official GitHub pages, checked against their published checksums. yt-dlp updates itself once a day, since YouTube changes often."))}
+      <div class="bar-tools">
+        <button class="ghost" data-yt-install ${tl.busy || !inTauri ? "disabled" : ""}>${icon("download")} ${tl.installed ? t("Check again") : t("Download now")}</button>
+        <button class="ghost is-danger" data-yt-remove ${!tl.installed || tl.busy ? "disabled" : ""}>${icon("trash")} ${t("Remove them")}</button>
+      </div>
+    </div>`
+        : `<h3>${t("Your YouTube account")}</h3>
+    <div class="card">
+      ${row(t("Sign in to YouTube"), `<button class="ghost" data-yt-signin ${inTauri ? "" : "disabled"}>${t("Sign in")}</button>`, t("Opens Google's sign-in page in a window of its own. Close it when you're done; the sign-in is kept for the YouTube window only."))}
+      ${row(t("Account"), `<span class="row-hint">${escapeHtml(signed)}</span>`)}
+    </div>`
+    }
+    <h3>${t("Good to know")}</h3>
+    <div class="card">
+      <p class="row-hint">${t("YouTube's terms ask that videos are watched in YouTube's own player. The light engine plays the sound outside it, so use it for your own listening, and keep YouTube Premium if you can: it supports the creators and allows listening in the background. The official engine is YouTube's player itself.")}</p>
+    </div>
+    </div>`;
+}
+
 function hotkeys() {
   return `<h2>${t("Shortcuts")}</h2>
     <p class="lead">${t("Work anywhere in Windows. Click a box and press the keys you want; Backspace clears it.")}</p>
@@ -733,7 +784,7 @@ function updates() {
 
 function render() {
   const scroll = document.querySelector(".content")?.scrollTop ?? 0;
-  const body = { general, look, motion, background: backgroundPage, effects: effectsPage, cat, bars, launcher, hotkeys, updates }[section]();
+  const body = { general, look, motion, background: backgroundPage, effects: effectsPage, cat, bars, launcher, youtube: youtubePage, hotkeys, updates }[section]();
   app.innerHTML = `<nav class="side">
       <div class="brand"><span class="logo"></span><div><b>Dynamic Dock</b><small>${t("Settings")}</small></div></div>
       ${SECTIONS.map(([id, ic, label]) => `<button class="nav ${id === section ? "is-on" : ""}" data-section="${id}">${icon(ic)}<span>${t(label)}</span></button>`).join("")}
@@ -754,6 +805,13 @@ function findItem(uid) {
     if (i >= 0) return { bar, zone: z, index: i, item: bar.items[z][i] };
   }
   return null;
+}
+
+/** A widget option's default ("@uid.key"), so a number stays a number. */
+function itemDefault(path) {
+  const [uid, key] = path.slice(1).split(".");
+  const found = findItem(uid);
+  return found ? CATALOG[found.item.type]?.options?.[key]?.default : undefined;
 }
 
 function setByPath(path, value) {
@@ -870,6 +928,12 @@ app.addEventListener("click", async (e) => {
       // ignore
     }
     return render();
+  }
+  if ("ytInstall" in d) return call("youtube_install").catch(() => {});
+  if ("ytSignin" in d) return call("youtube_sign_in").catch(() => {});
+  if ("ytRemove" in d) {
+    if (await confirmBox(t("Remove yt-dlp and Deno from this computer? They are downloaded again when needed."), t("Remove them"))) call("youtube_remove_tools").catch(() => {});
+    return;
   }
   if ("catMeow" in d) {
     const { meow } = await import("../dock/cat-sound.js");
@@ -1154,13 +1218,24 @@ app.addEventListener("change", async (e) => {
     return changed();
   }
   if (!el.dataset.path) return;
+  if (el.dataset.path === "youtube.enabled" && el.checked) {
+    const ok = await confirmBox(
+      t("YouTube audio plays YouTube videos as sound only, from the dock. YouTube's terms ask that videos are watched in YouTube's own player, so this is meant for your own listening. The light engine downloads two open source helpers (yt-dlp and Deno) the first time. Turn it on?"),
+      t("Turn on"),
+      false
+    );
+    if (!ok) {
+      el.checked = false;
+      return;
+    }
+  }
   if (el.type === "checkbox") {
     setByPath(el.dataset.path, el.checked);
-    return changed({ rerender: el.dataset.path.startsWith("@") || el.dataset.path === "cat.enabled" || el.dataset.path === "palette.enabled" || el.dataset.path.startsWith("effects.") || el.dataset.path.startsWith("background.") });
+    return changed({ rerender: el.dataset.path.startsWith("@") || el.dataset.path === "cat.enabled" || el.dataset.path === "palette.enabled" || el.dataset.path.startsWith("youtube.") || el.dataset.path.startsWith("effects.") || el.dataset.path.startsWith("background.") });
   }
   if (el.tagName === "SELECT") {
     // Number settings stay numbers ("How many to keep").
-    const cur = el.dataset.path.startsWith("@") ? undefined : get(el.dataset.path);
+    const cur = el.dataset.path.startsWith("@") ? itemDefault(el.dataset.path) : get(el.dataset.path);
     setByPath(el.dataset.path, typeof cur === "number" ? Number(el.value) : el.value);
     if (el.dataset.path === "lang") setLang(el.value);
     // First time apart: every part starts from the whole dock's picture.
@@ -1249,9 +1324,9 @@ function alertBox(message) {
   modal(t("Dynamic Dock"), `<p>${escapeHtml(message)}</p><div class="modal-btns"><button class="primary" data-close>${t("OK")}</button></div>`);
 }
 
-function confirmBox(message) {
+function confirmBox(message, okLabel = t("Reset"), danger = true) {
   return new Promise((resolve) => {
-    modal(t("Dynamic Dock"), `<p>${escapeHtml(message)}</p><div class="modal-btns"><button class="ghost" data-close>${t("Cancel")}</button><button class="primary is-danger" data-ok>${t("Reset")}</button></div>`, (e, close) => {
+    modal(t("Dynamic Dock"), `<p>${escapeHtml(message)}</p><div class="modal-btns"><button class="ghost" data-close>${t("Cancel")}</button><button class="primary ${danger ? "is-danger" : ""}" data-ok>${escapeHtml(okLabel)}</button></div>`, (e, close) => {
       if (e.target.closest("[data-ok]")) {
         close();
         resolve(true);
@@ -1332,6 +1407,12 @@ async function boot() {
       if (section === "launcher") render();
     });
     if (section === "launcher") render();
+    yt = await call("youtube_state").catch(() => null);
+    on("youtube://state", (st) => {
+      yt = st;
+      if (section === "youtube") render();
+    });
+    if (section === "youtube") render();
   }
   readVersion().catch(() => {});
   onConfigChange((next) => {

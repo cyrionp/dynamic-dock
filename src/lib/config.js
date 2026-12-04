@@ -119,6 +119,19 @@ export const CATALOG = {
       hideIdle: { type: "bool", label: "Hide while nothing plays", default: false },
     },
   },
+  youtube: {
+    label: "YouTube audio",
+    icon: "youtube",
+    group: "media",
+    blurb: "YouTube links as sound only, no browser tab",
+    single: true,
+    options: {
+      title: { type: "bool", label: "Show the title", default: true },
+      width: { type: "number", label: "Title width", default: 160, min: 60, max: 400, step: 10, unit: "px" },
+      skipSeconds: { type: "select", label: "Skip by", default: 10, choices: { 5: "5 seconds", 10: "10 seconds", 15: "15 seconds", 30: "30 seconds" } },
+      hideIdle: { type: "bool", label: "Hide while nothing plays", default: false },
+    },
+  },
   volume: {
     label: "Volume",
     icon: "volume",
@@ -390,6 +403,15 @@ export function defaults() {
       quietNight: true,
       system: true,
       breaks: "0",
+    },
+    // YouTube audio (src-tauri/src/youtube): off until the user turns it on
+    // and has read what it does. light: yt-dlp + Windows' media player;
+    // official: YouTube's own player in a hidden window, signed in.
+    youtube: {
+      enabled: false,
+      engine: "light",
+      resume: true,
+      rate: 1,
     },
     updates: {
       // Look for a new release a little after start-up.

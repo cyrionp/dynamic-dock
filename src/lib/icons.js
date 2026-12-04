@@ -48,6 +48,9 @@ const P = {
   space: `<path d="M4 9v6M20 9v6M4 12h16"/>`,
   play: `<path d="M7 4l13 8-13 8z"/>`,
   pause: `<path d="M8 5v14M16 5v14"/>`,
+  stop: `<rect x="6" y="6" width="12" height="12" rx="2"/>`,
+  // A play button in a rounded screen: video sites, without anyone's logo.
+  youtube: `<rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="M10 9.2v5.6l4.8-2.8z"/>`,
   next: `<path d="M5 5l10 7-10 7z"/><path d="M19 5v14"/>`,
   previous: `<path d="M19 5L9 12l10 7z"/><path d="M5 5v14"/>`,
   plus: `<path d="M12 5v14M5 12h14"/>`,

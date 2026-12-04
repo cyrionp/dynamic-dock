@@ -21,6 +21,10 @@ tauri = { version = "2", features = ["tray-icon"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 base64 = "0.22"
+# YouTube audio: fetching yt-dlp and Deno (both already in the tree through
+# the updater, so they add next to nothing to the binary).
+reqwest = { version = "0.13", default-features = false, features = ["native-tls"] }
+sha2 = "0.10"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [
@@ -28,6 +32,9 @@ windows = { version = "0.62", features = [
   "Foundation",
   "Foundation_Collections",
   "Media_Control",
+  # YouTube audio: Windows' own media player.
+  "Media_Core",
+  "Media_Playback",
   "Storage_Streams",
   "Devices_Enumeration",
   "Media_Devices",
