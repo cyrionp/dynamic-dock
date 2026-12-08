@@ -283,9 +283,8 @@ fn apply_hotkeys(app: &AppHandle) {
         (&wanted.toggle_fps, "toggleFps"),
         (&wanted.toggle_fps_overlay, "toggleFpsOverlay"),
         (&wanted.open_launcher, "openLauncher"),
-        (&wanted.open_clipboard, "openClipboard"),
     ] {
-        if accel.trim().is_empty() || ((action == "openLauncher" || action == "openClipboard") && !launcher) {
+        if accel.trim().is_empty() || (action == "openLauncher" && !launcher) {
             continue;
         }
         let ok = match accel.parse::<Shortcut>() {
@@ -609,12 +608,6 @@ fn youtube_forget(id: String) -> Result<(), String> {
     youtube::forget(&id)
 }
 
-/// A YouTube link on the clipboard, for the widget's one-click play.
-#[tauri::command]
-async fn youtube_clipboard_link() -> Option<String> {
-    palette::clipboard_text().and_then(|t| youtube::find_link(&t))
-}
-
 /* ---------------- Dynamic Launcher ---------------- */
 
 #[tauri::command]
@@ -662,11 +655,6 @@ fn palette_env() -> shell::Env {
 #[tauri::command]
 async fn palette_forget_all(app: AppHandle) {
     palette::forget_all(&app);
-}
-
-#[tauri::command]
-async fn palette_clipboard_clear() {
-    palette::clear_clipboard();
 }
 
 /* ---------------- tray ---------------- */
@@ -782,7 +770,6 @@ pub fn run() {
                         Some("toggleFps") => return fps::toggle(),
                         Some("toggleFpsOverlay") => return fps::toggle_overlay(),
                         Some("openLauncher") => return palette::toggle(app, None),
-                        Some("openClipboard") => return palette::toggle_with(app, None, Some("c ")),
                         _ => {}
                     }
                     if let Some(action) = action {
@@ -850,7 +837,6 @@ pub fn run() {
             palette_status,
             palette_env,
             palette_forget_all,
-            palette_clipboard_clear,
             youtube_state,
             youtube_play,
             youtube_control,
@@ -860,8 +846,7 @@ pub fn run() {
             youtube_install,
             youtube_remove_tools,
             youtube_sign_in,
-            youtube_forget,
-            youtube_clipboard_link
+            youtube_forget
         ])
         .setup(|app| {
             let handle = app.handle();

@@ -1,10 +1,9 @@
 // YouTube audio: a YouTube link plays as sound only, right from the dock.
-// One click on the idle button plays the YouTube link on the clipboard;
-// the panel takes a pasted link, shows where you are, the chapters and
+// A click on the idle button opens the panel: it takes a pasted link, shows where you are, the chapters and
 // the videos you listened to lately (each continues where it stopped).
 // The sound itself is played by Rust (see src-tauri/src/youtube).
 
-import { call, inTauri } from "../../lib/tauri.js";
+import { call } from "../../lib/tauri.js";
 import { icon } from "../../lib/icons.js";
 import { t } from "../../lib/i18n.js";
 import { escapeHtml, formatDuration } from "../../lib/util.js";
@@ -40,16 +39,6 @@ const art = (thumb, cls) =>
 
 const title = (y) => y.track?.title || (y.loading ? t("Loading…") : "YouTube");
 
-/** The one-click play: the YouTube link on the clipboard, else the panel. */
-async function clickIdle(anchor, ctx, opts) {
-  const y = source.value;
-  if (y.enabled && inTauri) {
-    const link = await call("youtube_clipboard_link").catch(() => null);
-    if (link) return run("youtube_play", { url: link });
-  }
-  openPanel(anchor, ctx, opts);
-}
-
 export const youtubeWidget = {
   render(el, item, ctx) {
     const o = item.opts;
@@ -66,7 +55,7 @@ export const youtubeWidget = {
         el.innerHTML = `<button class="btn yt-idle ${busy ? "is-busy" : ""} ${y.error ? "has-error" : ""}" data-mag>${icon("youtube")}</button>`;
         const b = el.firstChild;
         b.addEventListener("pointerenter", () =>
-          ctx.showTip(b, y.enabled ? t("YouTube audio: click to play the link you copied") : t("YouTube audio is off"))
+          ctx.showTip(b, y.enabled ? t("YouTube audio: click to paste a link") : t("YouTube audio is off"))
         );
         b.addEventListener("pointerleave", () => ctx.hideTip());
         ctx.layoutChanged();
@@ -103,7 +92,7 @@ export const youtubeWidget = {
       if (act) return run("youtube_control", { action: act.dataset.act });
       const jump = e.target.closest("[data-skip]");
       if (jump) return run("youtube_skip", { seconds: Number(jump.dataset.skip) });
-      if (e.target.closest(".yt-idle")) return clickIdle(e.target.closest(".yt-idle"), ctx, o);
+      if (e.target.closest(".yt-idle")) return openPanel(e.target.closest(".yt-idle"), ctx, o);
       const open = e.target.closest("[data-open]");
       if (open) openPanel(open, ctx, o);
     });
@@ -203,7 +192,7 @@ function openPanel(anchor, ctx, opts) {
           <button class="btn-primary" type="submit">${icon("play")}</button></form>
           ${
             y.error
-              ? `<div class="yt-error"><p class="hint is-error">${escapeHtml(t(y.error))}</p><button class="chip-btn" data-copy-error>${icon("clipboard")} ${t("Copy")}</button></div>`
+              ? `<div class="yt-error"><p class="hint is-error">${escapeHtml(t(y.error))}</p></div>`
               : ""
           }
           ${toolsHtml()}
@@ -255,11 +244,6 @@ function openPanel(anchor, ctx, opts) {
       });
       body.addEventListener("click", (e) => {
         if (e.target.closest("[data-settings]")) return run("open_settings");
-        const copy = e.target.closest("[data-copy-error]");
-        if (copy) {
-          navigator.clipboard?.writeText(y.error).then(() => (copy.lastChild.textContent = ` ${t("Copied")}`)).catch(() => {});
-          return;
-        }
         const act = e.target.closest("[data-act]");
         if (act) return run("youtube_control", { action: act.dataset.act });
         const jump = e.target.closest("[data-skip]");

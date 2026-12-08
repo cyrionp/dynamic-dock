@@ -81,7 +81,7 @@ async function applyConfig() {
 
 /* ---------- searching ---------- */
 
-const MODES = { "=": "Calculator", ">": "Commands", "w ": "Open windows", "f ": "Files", "c ": "Clipboard", "?": "Web" };
+const MODES = { "=": "Calculator", ">": "Commands", "w ": "Open windows", "f ": "Files", "?": "Web" };
 
 function modeOf(text) {
   const t2 = text.trimStart();
@@ -110,7 +110,6 @@ const KIND = {
   convert: "Converter",
   script: "Your command",
   file: "File",
-  clip: "Clipboard",
   app: "App",
   window: "Window",
   setting: "Settings",
@@ -180,16 +179,6 @@ function widgetTitle(hit) {
   }
 }
 
-/** "3 min ago", "yesterday"… in the dock's language. */
-function ago(secs) {
-  const d = Math.round(secs - Date.now() / 1000);
-  const rtf = new Intl.RelativeTimeFormat(locale() || "en", { numeric: "auto" });
-  if (Math.abs(d) < 45) return t("just now");
-  if (Math.abs(d) < 3600) return rtf.format(Math.round(d / 60), "minute");
-  if (Math.abs(d) < 86400) return rtf.format(Math.round(d / 3600), "hour");
-  return rtf.format(Math.round(d / 86400), "day");
-}
-
 /** C:\Users\me\Desktop → ~\Desktop */
 const shortPath = (p) => String(p || "").replace(/^[A-Z]:\\Users\\[^\\]+/i, "~");
 
@@ -198,7 +187,6 @@ function title(hit) {
   if (hit.kind === "calc" || hit.kind === "convert") return `<span class="calc-eq">=</span> ${escapeHtml(hit.title)}`;
   if (hit.kind === "widget") return escapeHtml(widgetTitle(hit));
   if (hit.kind === "youtube") return escapeHtml(t("Listen as sound only, from the dock"));
-  if (hit.kind === "clip") return hit.image ? escapeHtml(t("Picture {size}", { size: hit.title })) : highlight(hit.title, input.value);
   if (hit.kind === "script" && hit.args) return `${highlight(hit.title, input.value)} <span class="arg">${escapeHtml(hit.args)}</span>`;
   return highlight(hit.title, input.value);
 }
@@ -211,12 +199,6 @@ function subtitle(hit) {
   if (hit.kind === "script") return escapeHtml(hit.subtitle);
   if (hit.kind === "youtube") return escapeHtml(hit.target);
   if (hit.kind === "widget") return escapeHtml(t({ timer: "Timer", note: "Notes", todo: "To-do", volume: "Volume", mute: "Volume" }[hit.target] || "Now playing"));
-  if (hit.kind === "clip") {
-    const parts = [ago(hit.at)];
-    if (hit.subtitle) parts.unshift(hit.subtitle);
-    if (hit.args) parts.push(t("{n} lines", { n: hit.args }));
-    return escapeHtml(parts.join(" · "));
-  }
   if (hit.kind === "window") return escapeHtml(hit.subtitle);
   if (hit.kind === "shortcut") return escapeHtml(hit.target);
   return "";
@@ -224,7 +206,6 @@ function subtitle(hit) {
 
 function tag(hit) {
   if (hit.kind === "app" && hit.running) return `<span class="tag is-running"><i></i>${escapeHtml(t("Running"))}</span>`;
-  if (hit.kind === "clip" && hit.running) return `<span class="tag is-pinned">${icon("pin")}${escapeHtml(t("Pinned"))}</span>`;
   if (hit.kind === "file") return `<span class="tag">${escapeHtml(t(hit.glyph === "folder" ? "Folder" : "File"))}</span>`;
   if (hit.kind === "widget") return `<span class="tag">${escapeHtml(t("Widget"))}</span>`;
   return `<span class="tag">${escapeHtml(t(KIND[hit.kind] || ""))}</span>`;
@@ -232,7 +213,6 @@ function tag(hit) {
 
 function iconHtml(hit) {
   if (hit.kind === "calc" || hit.kind === "convert") return `<span class="glyph is-calc">${icon("sparkle")}</span>`;
-  if (hit.kind === "clip" && hit.image) return `<img class="thumb" alt="" draggable="false" src="${hit.image}" />`;
   const glyph = `<span class="glyph">${icon(hit.glyph || "apps")}</span>`;
   return hit.icon ? `<img alt="" draggable="false" data-icon="${escapeHtml(hit.icon)}" hidden />${glyph}` : glyph;
 }
@@ -256,11 +236,9 @@ function render() {
     </div>`;
   });
   if (!hits.length) {
-    html = input.value.trim() && modeOf(input.value) !== "Clipboard"
+    html = input.value.trim()
       ? `<div class="none">${icon("search")}<span>${escapeHtml(t("Nothing found"))}</span></div>`
-      : modeOf(input.value) === "Clipboard"
-        ? `<div class="none">${icon("clipboard")}<span>${escapeHtml(t("Nothing copied yet"))}</span></div>`
-        : `<div class="none is-hello">${icon("sparkle")}<span>${escapeHtml(t("Type to search. = sums, > commands, w windows, f files, c clipboard, ? web."))}</span></div>`;
+      : `<div class="none is-hello">${icon("sparkle")}<span>${escapeHtml(t("Type to search. = sums, > commands, w windows, f files, ? web."))}</span></div>`;
   }
   rowsEl.innerHTML = html;
 
@@ -347,38 +325,22 @@ function paintFoot() {
       setting: "Open",
       command: "Run",
       shortcut: "Open",
-      calc: "Copy",
-      convert: "Copy",
       web: "Search",
       file: "Open",
       script: "Run",
       widget: "Run",
       youtube: "Play",
-      clip: config.palette.clipboard.paste ? "Paste" : "Copy",
     }[h.kind];
-    parts.push(kbd(["↵"], t(main || "Open")));
+    // A sum or a conversion only shows its answer: nothing to run.
+    if (h.kind !== "calc" && h.kind !== "convert") parts.push(kbd(["↵"], t(main || "Open")));
     if (h.kind === "app" && h.running) parts.push(kbd(["⇧", "↵"], t("New window")));
-    if (h.kind === "clip" && config.palette.clipboard.paste) parts.push(kbd(["⇧", "↵"], t("Copy only")));
     if (h.kind === "app" || h.kind === "shortcut" || h.kind === "script") parts.push(kbd(["Ctrl", "↵"], t("As administrator")));
-    parts.push(kbd(["Ctrl", "K"], t("Actions")));
+    if (actionList(h).length) parts.push(kbd(["Ctrl", "K"], t("Actions")));
   }
   foot.innerHTML = `<span class="brand">${icon("sparkle")}Dynamic Launcher</span><span class="hints">${parts.join("")}</span>`;
 }
 
 /* ---------- running ---------- */
-
-async function copy(text) {
-  try {
-    await navigator.clipboard.writeText(text);
-  } catch {
-    const ta = document.createElement("textarea");
-    ta.value = text;
-    document.body.append(ta);
-    ta.select();
-    document.execCommand("copy");
-    ta.remove();
-  }
-}
 
 function toast(text) {
   foot.innerHTML = `<span class="toast">${icon("check")}${escapeHtml(text)}</span>`;
@@ -394,29 +356,13 @@ async function pulse(i) {
 async function runHit(i, action = "open") {
   const hit = hits[i];
   if (!hit || closing) return;
-  if (hit.kind === "clip" && action === "new") action = "clipCopy";
-  if (hit.kind === "clip" && (action === "clipPin" || action === "clipDelete")) {
-    await call("palette_run", { hit, action: action === "clipPin" ? "pin" : "delete", query: input.value }).catch(() => {});
-    return search(true);
-  }
+  // The answer is on screen; the dock never touches the clipboard.
+  if (hit.kind === "calc" || hit.kind === "convert") return;
   if (hit.kind === "widget" && ["timer", "note", "todo"].includes(hit.target)) {
     addToWidget(hit);
     await pulse(i);
     toast(t({ timer: "Timer started", note: "Note added", todo: "To-do added" }[hit.target]));
     await wait(420);
-    return close(true);
-  }
-  if (hit.kind === "calc" || hit.kind === "convert" || action === "copy") {
-    await copy(action === "copy" ? hit.path || hit.target || hit.title : hit.kind === "convert" ? hit.target : hit.title);
-    toast(t("Copied"));
-    await pulse(i);
-    await wait(260);
-    return close(true);
-  }
-  if (action === "copyQuery") {
-    await copy(hit.title);
-    toast(t("Copied"));
-    await wait(260);
     return close(true);
   }
   if (action === "pin") return pin(hit);
@@ -438,10 +384,7 @@ async function runHit(i, action = "open") {
   armed = null;
   await pulse(i);
   const query = input.value;
-  // A clipboard entry goes back to the app that was in front, to paste.
-  const restore = hit.kind === "clip";
-  if (action === "clipCopy") action = "copy";
-  await close(restore, async () => {
+  await close(false, async () => {
     // Run first, then hide: hiding may close the window (when it isn't
     // kept ready), and the run must already be on its way.
     if (inTauri) call("palette_run", { hit, action, query }).catch((e) => call("log_message", { message: `launcher: ${e}` }).catch(() => {}));
@@ -486,7 +429,6 @@ function actionList(hit) {
       if (hit.running) add("new", "New window", "plus");
       add("admin", "Run as administrator", "shield");
       if (hasFile) add("reveal", "Open file location", "folder");
-      if (hasFile) add("copy", "Copy path", "clipboard");
       if (!pinned.has(String(hit.target).toLowerCase())) add("pin", "Pin to the dock", "pin");
       break;
     case "window":
@@ -498,7 +440,6 @@ function actionList(hit) {
       add("open", "Open", "rocket");
       add("admin", "Run as administrator", "shield");
       if (hasFile) add("reveal", "Open file location", "folder");
-      add("copy", "Copy path", "clipboard");
       break;
     case "setting":
       add("open", "Open", "gear");
@@ -507,20 +448,10 @@ function actionList(hit) {
       add("open", "Open", hit.glyph === "folder" ? "folder" : "file");
       if (hit.glyph !== "folder") add("admin", "Run as administrator", "shield");
       add("reveal", "Open file location", "folder");
-      add("copy", "Copy path", "clipboard");
       break;
     case "script":
       add("open", "Run", "play");
       add("admin", "Run as administrator", "shield");
-      break;
-    case "clip":
-      add("open", config.palette.clipboard.paste ? "Paste" : "Copy", "clipboard");
-      if (config.palette.clipboard.paste) add("clipCopy", "Copy only", "clipboard");
-      add("clipPin", hit.running ? "Unpin" : "Pin", hit.running ? "unpin" : "pin");
-      add("clipDelete", "Delete", "trash");
-      break;
-    case "convert":
-      add("open", "Copy", "clipboard");
       break;
     case "widget":
       add("open", "Run", "play");
@@ -528,12 +459,8 @@ function actionList(hit) {
     case "command":
       add("open", "Run", "play");
       break;
-    case "calc":
-      add("open", "Copy", "clipboard");
-      break;
     case "web":
       add("open", "Search", "globe");
-      add("copyQuery", "Copy", "clipboard");
       break;
   }
   if (["app", "setting", "command", "shortcut", "window"].includes(hit.kind) && hit.group === "suggested") add("forget", "Remove from suggestions", "trash");
@@ -542,7 +469,7 @@ function actionList(hit) {
 
 function openActions() {
   const hit = hits[sel];
-  if (!hit) return;
+  if (!hit || !actionList(hit).length) return;
   actions = { list: actionList(hit), sel: 0 };
   paintActions();
   actionsEl.hidden = false;
@@ -575,7 +502,7 @@ actionsEl.addEventListener("click", (e) => {
 /* ---------- opening and closing ---------- */
 
 /** `from`: a point in this window to grow out of (the dock's button).
- * `text`: what to start with ("c " for the clipboard history). */
+ * `text`: what to start with. */
 async function show({ from, text } = {}) {
   open = true;
   closing = false;
@@ -583,7 +510,7 @@ async function show({ from, text } = {}) {
   armed = null;
   // A recent search comes back selected, an old one is cleared.
   if (text != null) input.value = text;
-  else if (Date.now() - closedAt > 60_000 || modeOf(input.value) === "Clipboard") input.value = "";
+  else if (Date.now() - closedAt > 60_000) input.value = "";
   panel.classList.remove("is-open", "is-closing", "from-dock");
   if (from && !reduced()) {
     const r = panel.getBoundingClientRect();

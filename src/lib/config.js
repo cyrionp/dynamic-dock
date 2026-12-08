@@ -284,7 +284,6 @@ export function defaults() {
       toggleFps: "Ctrl+Alt+F",
       toggleFpsOverlay: "Ctrl+Alt+O",
       openLauncher: "Alt+Space",
-      openClipboard: "",
     },
     // Dynamic Launcher (src/launcher, src-tauri/src/palette).
     palette: {
@@ -298,16 +297,6 @@ export function defaults() {
       web: true,
       webEngine: "google",
       units: true,
-      clipboard: {
-        enabled: true,
-        // Kept across restarts, encrypted for this Windows account.
-        persist: true,
-        // Enter pastes into the app you were in.
-        paste: true,
-        max: 200,
-        // Program names, separated by commas.
-        ignore: "",
-      },
       files: {
         enabled: true,
         recent: true,

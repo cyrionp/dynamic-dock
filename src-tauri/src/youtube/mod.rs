@@ -277,7 +277,7 @@ pub fn video_id(text: &str) -> Option<String> {
     valid(&id).then_some(id)
 }
 
-/// A YouTube link in `text`, if it holds one (the clipboard, the launcher).
+/// A YouTube link in `text`, if it holds one (typed in the launcher).
 pub fn find_link(text: &str) -> Option<String> {
     let text = text.trim();
     if text.len() > 2000 {

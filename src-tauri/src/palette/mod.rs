@@ -12,8 +12,8 @@
 //! settings pages and tools, dock and computer commands (`catalog`), the
 //! Shortcuts widget's entries, a calculator (`calc`), a unit converter
 //! (`units`), commands for the dock's widgets (`intents`), the user's own
-//! commands and search keywords, files (`files`), the clipboard history
-//! (`clipboard`) and a web search.
+//! commands and search keywords, files (`files`) and a web search.
+//! The launcher never reads or writes the clipboard.
 //! What the user picks is remembered (`frecency`) and ranks higher next
 //! time, especially for the same typed text.
 //!
@@ -21,7 +21,6 @@
 
 mod calc;
 mod catalog;
-pub mod clipboard;
 mod files;
 mod frecency;
 mod fuzzy;
@@ -77,7 +76,6 @@ pub struct Settings {
     pub web: bool,
     pub web_engine: String,
     pub units: bool,
-    pub clipboard: ClipSettings,
     pub files: FileSettings,
     /// The user's own commands.
     pub scripts: Vec<Script>,
@@ -97,30 +95,10 @@ impl Default for Settings {
             web: true,
             web_engine: "google".into(),
             units: true,
-            clipboard: ClipSettings::default(),
             files: FileSettings::default(),
             scripts: Vec::new(),
             keywords: default_keywords(),
         }
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct ClipSettings {
-    pub enabled: bool,
-    /// Keep it across restarts, encrypted.
-    pub persist: bool,
-    /// Enter pastes into the app you were in (not only copies).
-    pub paste: bool,
-    pub max: usize,
-    /// Program names to ignore, separated by commas.
-    pub ignore: String,
-}
-
-impl Default for ClipSettings {
-    fn default() -> Self {
-        Self { enabled: true, persist: true, paste: true, max: 200, ignore: String::new() }
     }
 }
 
@@ -206,10 +184,6 @@ pub struct Hit {
     /// "suggested" or "windows" in the empty box's lists.
     pub group: String,
     pub score: i32,
-    /// Clipboard entries: when copied (seconds since 1970).
-    pub at: u64,
-    /// Clipboard pictures: a small preview, as a data URL.
-    pub image: String,
 }
 
 /// A searchable thing, with its texts folded once up front.
@@ -491,10 +465,8 @@ pub fn query(app: &AppHandle, text: &str, lang: &str) -> Vec<Hit> {
     let run = running();
 
     // "=2+2" sums only, ">" commands and settings only, "w " open windows
-    // only, "f " files only, "c " the clipboard history, "?" the web only.
-    let (mode, body) = if let Some(rest) = raw.strip_prefix("c ") {
-        ("clip", rest.trim())
-    } else if let Some(rest) = raw.strip_prefix("f ") {
+    // only, "f " files only, "?" the web only.
+    let (mode, body) = if let Some(rest) = raw.strip_prefix("f ") {
         ("files", rest.trim())
     } else if let Some(rest) = raw.strip_prefix('=') {
         ("calc", rest.trim())
@@ -512,13 +484,6 @@ pub fn query(app: &AppHandle, text: &str, lang: &str) -> Vec<Hit> {
 
     if q.is_empty() && mode == "all" {
         return suggestions(lang, &opts, &run);
-    }
-
-    if mode == "clip" {
-        if !opts.clipboard.enabled {
-            return Vec::new();
-        }
-        return clipboard::search(&q, 60).into_iter().map(clip_hit).collect();
     }
 
     if mode == "all" {
@@ -645,25 +610,6 @@ pub fn query(app: &AppHandle, text: &str, lang: &str) -> Vec<Hit> {
         log::write(&format!("launcher: slow search ({} ms for {:?})", took.as_millis(), raw));
     }
     hits
-}
-
-fn clip_hit(c: clipboard::Clip) -> Hit {
-    let first = c.text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("").chars().take(200).collect::<String>();
-    let lines = c.text.lines().count();
-    Hit {
-        key: format!("clip:{}", c.id),
-        kind: "clip".into(),
-        title: if c.text.is_empty() { format!("{}×{}", c.width, c.height) } else { first },
-        subtitle: c.app.trim_end_matches(".exe").trim_end_matches(".EXE").to_string(),
-        glyph: if c.text.is_empty() { "palette".into() } else { "clipboard".into() },
-        target: c.id.to_string(),
-        args: if lines > 1 { lines.to_string() } else { String::new() },
-        running: c.pinned,
-        at: c.at,
-        image: c.thumb,
-        score: 0,
-        ..Default::default()
-    }
 }
 
 /// What the first words ask for: a search keyword ("yt cats"), one of the
@@ -800,31 +746,6 @@ pub fn run(app: &AppHandle, hit: Hit, action: &str, query: &str) -> Result<(), S
         save_history();
         return Ok(());
     }
-    if hit.kind == "clip" {
-        let id: u64 = hit.target.parse().map_err(|_| "Unknown entry".to_string())?;
-        return match action {
-            "pin" => {
-                clipboard::pin(id);
-                Ok(())
-            }
-            "delete" => {
-                clipboard::remove(id);
-                Ok(())
-            }
-            _ => {
-                clipboard::restore(id)?;
-                if action == "open" && settings().clipboard.paste {
-                    // The box hides and the app before it gets the focus back
-                    // meanwhile; then paste into it.
-                    std::thread::spawn(|| {
-                        std::thread::sleep(Duration::from_millis(220));
-                        apps::paste();
-                    });
-                }
-                Ok(())
-            }
-        };
-    }
     let result = match (hit.kind.as_str(), action) {
         (_, "reveal") => {
             let path = if hit.path.is_empty() { &hit.target } else { &hit.path };
@@ -924,11 +845,6 @@ fn run_command(app: &AppHandle, id: &str) -> Result<(), String> {
     }
 }
 
-/// Empties the clipboard history but its pinned entries.
-pub fn clear_clipboard() {
-    clipboard::clear();
-}
-
 /// Forgets everything learned (Settings → Launcher).
 pub fn forget_all(app: &AppHandle) {
     ensure_history(app);
@@ -982,7 +898,6 @@ static PENDING: Mutex<Option<Option<(f64, f64)>>> = Mutex::new(None);
 static SHOWN_AT: Mutex<Option<Instant>> = Mutex::new(None);
 static MAKING: AtomicBool = AtomicBool::new(false);
 static HOTKEY_OK: AtomicBool = AtomicBool::new(true);
-static START_TEXT: Mutex<Option<&'static str>> = Mutex::new(None);
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -1013,22 +928,12 @@ pub fn set_hotkey_ok(app: &AppHandle, ok: bool) {
 
 /// Makes the hidden window ahead of time ("keep ready"), or closes it when
 /// the launcher is off or shouldn't stay in memory.
-/// The clipboard's text now (the YouTube widget's one-click play).
-pub fn clipboard_text() -> Option<String> {
-    clipboard::current_text()
-}
-
 pub fn apply_settings(app: &AppHandle) {
     let s = settings();
-    clipboard::start(
-        app.path().app_config_dir().ok().map(|d| d.join("clipboard.dat")),
-        clipboard::Options {
-            enabled: s.enabled && s.clipboard.enabled,
-            persist: s.clipboard.persist,
-            max: s.clipboard.max,
-            ignore: s.clipboard.ignore.split([',', ';', '\n']).map(|x| x.trim().to_lowercase()).filter(|x| !x.is_empty()).collect(),
-        },
-    );
+    // The old clipboard history's file, from before it was removed.
+    if let Ok(dir) = app.path().app_config_dir() {
+        let _ = std::fs::remove_file(dir.join("clipboard.dat"));
+    }
     files::configure(if s.enabled && s.files.enabled { file_roots(&s.files) } else { Vec::new() });
     let window = app.get_webview_window(LABEL);
     if s.enabled && s.keep_ready {
@@ -1136,17 +1041,8 @@ pub fn page_ready(app: &AppHandle) {
 /// The hotkey or the dock's button: open the box, or close it when open.
 /// `origin` is a point on the screen (physical pixels) to grow from.
 pub fn toggle(app: &AppHandle, origin: Option<(f64, f64)>) {
-    toggle_with(app, origin, None);
-}
-
-/// Like `toggle`, opening with `text` already typed ("c " for the
-/// clipboard history's own hotkey).
-pub fn toggle_with(app: &AppHandle, origin: Option<(f64, f64)>, text: Option<&'static str>) {
     if !settings().enabled {
         return;
-    }
-    if let Ok(mut t) = START_TEXT.lock() {
-        *t = text;
     }
     match app.get_webview_window(LABEL) {
         Some(w) if w.is_visible().unwrap_or(false) => {
@@ -1192,8 +1088,7 @@ fn show(app: &AppHandle, w: &WebviewWindow, origin: Option<(f64, f64)>) {
     if let Ok(mut t) = SHOWN_AT.lock() {
         *t = Some(Instant::now());
     }
-    let text = START_TEXT.lock().ok().and_then(|mut t| t.take());
-    let _ = app.emit_to(LABEL, SHOW_EVENT, serde_json::json!({ "from": from.map(|(x, y)| serde_json::json!({ "x": x, "y": y })), "text": text }));
+    let _ = app.emit_to(LABEL, SHOW_EVENT, serde_json::json!({ "from": from.map(|(x, y)| serde_json::json!({ "x": x, "y": y })) }));
     let _ = w.show();
     let _ = w.set_focus();
     bring_forward(w);
