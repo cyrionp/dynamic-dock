@@ -128,6 +128,11 @@ function general() {
       ${row(t("Show bar dots"), toggle("behavior.showBarDots"))}
       ${row(t("Go back to the first bar after"), range("behavior.returnToMain", 0, 120, 5, " s"), t("0 keeps the bar you picked."))}
       ${row(t("Tooltips"), toggle("behavior.tooltips"))}
+    </div>
+    <h3>${t("Working with Explorer's taskbar")}</h3>
+    <div class="card">
+      ${row(t("Unread badges on app icons"), toggle("shell.appBadges"), t("The dock takes the badges apps put on their taskbar button. If something in Windows misbehaves while the dock runs, try turning this off."))}
+      ${row(t("Background apps open their own menu"), toggle("shell.trayMenus"), t("Experimental. A hidden window of the dock sits in front of Explorer's taskbar, and it can get in the way of copying and pasting files. Off: background apps open the old way."))}
     </div>`;
 }
 

@@ -17,10 +17,13 @@ pub const OVERLAYS_EVENT: &str = "taskband://overlays";
 pub type Overlays = BTreeMap<String, String>;
 
 #[cfg(windows)]
-pub use imp::{init, restore, snapshot};
+pub use imp::{apply, init, restore, snapshot};
 
 #[cfg(not(windows))]
 pub fn init(_app: &tauri::AppHandle) {}
+
+#[cfg(not(windows))]
+pub fn apply(_enabled: bool) {}
 
 #[cfg(not(windows))]
 pub fn restore() {}
@@ -35,7 +38,7 @@ mod imp {
     use super::{Overlays, OVERLAYS_EVENT};
     use crate::log::log;
     use std::path::PathBuf;
-    use std::sync::atomic::{AtomicIsize, AtomicU32, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
     use std::sync::{Mutex, OnceLock};
     use tauri::{AppHandle, Emitter};
     use windows::core::BOOL;
@@ -44,7 +47,7 @@ mod imp {
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::UI::WindowsAndMessaging::{
         CopyIcon, CreateWindowExW, DefWindowProcW, DestroyIcon, DispatchMessageW, EnumWindows, FindWindowExW,
-        GetMessageW, GetPropW, GetWindow, GetWindowThreadProcessId, IsWindow, IsWindowVisible,
+        DestroyWindow, GetMessageW, GetPropW, PostMessageW, PostQuitMessage, WM_CLOSE, WM_DESTROY, GetWindow, GetWindowThreadProcessId, IsWindow, IsWindowVisible,
         RegisterClassW, RegisterWindowMessageW, RemovePropW, SendNotifyMessageW, SetPropW, SetTimer, TranslateMessage,
         GW_OWNER, HICON, MSG, WINDOW_EX_STYLE, WM_TIMER, WM_USER, WNDCLASSW, WS_EX_TOOLWINDOW, WS_POPUP,
     };
@@ -165,8 +168,31 @@ mod imp {
         }
     }
 
+    static STARTING: AtomicBool = AtomicBool::new(false);
+
     pub fn init(app: &AppHandle) {
         let _ = APP.set(app.clone());
+    }
+
+    /// Takes the badges over, or gives everything back to Explorer
+    /// (Settings → Dock → App badges).
+    pub fn apply(enabled: bool) {
+        let ours = OURS.load(Ordering::SeqCst);
+        if !enabled {
+            if ours != 0 {
+                restore();
+                unsafe {
+                    let _ = PostMessageW(Some(HWND(ours as _)), WM_CLOSE, WPARAM(0), LPARAM(0));
+                }
+            }
+            return;
+        }
+        if ours == 0 && !STARTING.swap(true, Ordering::SeqCst) {
+            start();
+        }
+    }
+
+    fn start() {
         std::thread::Builder::new()
             .name("taskband".into())
             .spawn(|| unsafe {
@@ -194,9 +220,11 @@ mod imp {
                     None,
                 ) else {
                     log!("overlay badges: can't create the task band window");
+                    STARTING.store(false, Ordering::SeqCst);
                     return;
                 };
                 OURS.store(hwnd.0 as isize, Ordering::SeqCst);
+                STARTING.store(false, Ordering::SeqCst);
                 take_over(hwnd);
                 // Explorer restarts with a fresh property: check now and then.
                 SetTimer(Some(hwnd), 1, 3000, None);
@@ -206,6 +234,7 @@ mod imp {
                     DispatchMessageW(&msg);
                 }
             })
+            .map_err(|_| STARTING.store(false, Ordering::SeqCst))
             .ok();
     }
 
@@ -260,6 +289,21 @@ mod imp {
                         let _ = app.emit(OVERLAYS_EVENT, snapshot());
                     }
                 }
+                LRESULT(0)
+            }
+            WM_CLOSE => {
+                let _ = DestroyWindow(hwnd);
+                LRESULT(0)
+            }
+            WM_DESTROY => {
+                OURS.store(0, Ordering::SeqCst);
+                if let Ok(mut o) = OVERLAYS.lock() {
+                    o.clear();
+                }
+                if let Some(app) = APP.get() {
+                    let _ = app.emit(OVERLAYS_EVENT, snapshot());
+                }
+                PostQuitMessage(0);
                 LRESULT(0)
             }
             _ => DefWindowProcW(hwnd, msg, wparam, lparam),

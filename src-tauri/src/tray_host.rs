@@ -16,10 +16,10 @@
 //! would, so its own menu or window opens.
 
 #[cfg(windows)]
-pub use imp::{click, explorer_tray, init};
+pub use imp::{apply, click, explorer_tray};
 
 #[cfg(not(windows))]
-pub fn init(_app: &tauri::AppHandle) {}
+pub fn apply(_enabled: bool) {}
 
 #[cfg(not(windows))]
 pub fn click(_path: &str, _name: &str, _button: &str) -> bool {
@@ -31,7 +31,6 @@ mod imp {
     use crate::log::log;
     use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, AtomicU64, Ordering};
     use std::sync::Mutex;
-    use tauri::AppHandle;
     use windows::core::{w, PCWSTR};
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -42,7 +41,7 @@ mod imp {
         IsWindow, KillTimer, PostMessageW, RegisterClassW, RegisterWindowMessageW, SendMessageTimeoutW,
         SendNotifyMessageW, SetTimer, SetWindowPos, TranslateMessage, HWND_BROADCAST, HWND_TOPMOST, MSG,
         MSGFLT_ALLOW, SMTO_ABORTIFHUNG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER,
-        WINDOW_EX_STYLE, WM_COMMAND, WM_CONTEXTMENU, WM_COPYDATA, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_RBUTTONDOWN,
+        DestroyWindow, PostQuitMessage, WINDOW_EX_STYLE, WM_CLOSE, WM_COMMAND, WM_DESTROY, WM_CONTEXTMENU, WM_COPYDATA, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_RBUTTONDOWN,
         WM_RBUTTONUP, WM_TIMER, WM_USER, WNDCLASSW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
     };
 
@@ -253,7 +252,27 @@ mod imp {
         }
     }
 
-    pub fn init(_app: &AppHandle) {
+    static STARTING: AtomicBool = AtomicBool::new(false);
+
+    /// Starts or stops the stand-in window (Settings → Dock → Background
+    /// apps' own menus). Stopped, nothing of the dock sits between apps
+    /// and Explorer's taskbar, and tray clicks open apps the old way.
+    pub fn apply(enabled: bool) {
+        let ours = OURS.load(Ordering::SeqCst);
+        if !enabled {
+            if ours != 0 {
+                unsafe {
+                    let _ = PostMessageW(Some(HWND(ours as _)), WM_CLOSE, WPARAM(0), LPARAM(0));
+                }
+            }
+            return;
+        }
+        if ours == 0 && !STARTING.swap(true, Ordering::SeqCst) {
+            start();
+        }
+    }
+
+    fn start() {
         std::thread::Builder::new()
             .name("tray-host".into())
             .spawn(|| unsafe {
@@ -282,12 +301,14 @@ mod imp {
                     None,
                 ) else {
                     log!("tray host: can't create the window; tray apps open the old way");
+                    STARTING.store(false, Ordering::SeqCst);
                     return;
                 };
                 // Apps running as administrator still reach us.
                 let _ = ChangeWindowMessageFilterEx(hwnd, WM_COPYDATA, MSGFLT_ALLOW, None);
                 let _ = ChangeWindowMessageFilterEx(hwnd, TASKBAR_CREATED.load(Ordering::Relaxed), MSGFLT_ALLOW, None);
                 OURS.store(hwnd.0 as isize, Ordering::SeqCst);
+                STARTING.store(false, Ordering::SeqCst);
                 keep_first(hwnd);
                 announce();
                 log!("tray host: listening for tray icons");
@@ -297,7 +318,9 @@ mod imp {
                     let _ = TranslateMessage(&msg);
                     DispatchMessageW(&msg);
                 }
+                log!("tray host: stopped");
             })
+            .map_err(|_| STARTING.store(false, Ordering::SeqCst))
             .ok();
     }
 
@@ -352,6 +375,18 @@ mod imp {
                     let _ = PostMessageW(Some(tray), msg, wparam, lparam);
                     LRESULT(0)
                 }
+            }
+            WM_CLOSE => {
+                let _ = DestroyWindow(hwnd);
+                LRESULT(0)
+            }
+            WM_DESTROY => {
+                OURS.store(0, Ordering::SeqCst);
+                if let Ok(mut icons) = ICONS.lock() {
+                    icons.clear();
+                }
+                PostQuitMessage(0);
+                LRESULT(0)
             }
             _ => DefWindowProcW(hwnd, msg, wparam, lparam),
         }
