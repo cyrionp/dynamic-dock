@@ -37,23 +37,6 @@ const windows = () =>
     running: true,
   }));
 
-const MIN = 60;
-const now = Math.round(Date.now() / 1000);
-const thumb = (a, b) =>
-  "data:image/svg+xml;utf8," +
-  encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="100"><defs><linearGradient id="g" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="160" height="100" fill="url(#g)"/><circle cx="118" cy="34" r="16" fill="#fff8"/><path d="M0 100 L52 48 L96 100Z" fill="#0004"/></svg>`,
-  );
-
-const CLIPS = [
-  { title: "git push -u origin feature/launcher", subtitle: "WindowsTerminal", at: now - 2 * MIN, running: true },
-  { title: "1920×1080", subtitle: "SnippingTool", at: now - 6 * MIN, image: thumb("#6a8cff", "#c86bfa"), glyph: "palette" },
-  { title: "https://github.com/cyrionp/dynamic-dock", subtitle: "chrome", at: now - 14 * MIN },
-  { title: "Toplantı yarın 10:30'da, odada değil Meet'te.", subtitle: "Telegram", at: now - 42 * MIN },
-  { title: "const hits = await call(\"palette_query\", { text });", subtitle: "Code", at: now - 3 * 60 * MIN, args: "4" },
-  { title: "kadir@example.com", subtitle: "Outlook", at: now - 26 * 60 * MIN },
-].map((c, i) => ({ kind: "clip", key: `clip:${i}`, glyph: "clipboard", target: String(i), args: "", image: "", ...c }));
-
 const FILES = [
   ["Fatura_Kasim_2026.pdf", "C:\\Users\\Kadir\\Downloads"],
   ["Dynamic Dock tasarım.fig", "C:\\Users\\Kadir\\Desktop"],
@@ -145,10 +128,6 @@ export function demoSearch(text) {
   if (v != null) out.push({ kind: "calc", key: "calc", title: v, subtitle: raw.replace(/^=/, ""), score: 5000 });
   if (raw.startsWith("=")) return out;
   const lead = text.trimStart();
-  if (lead.startsWith("c ")) {
-    const q = raw.slice(2).trim().toLowerCase();
-    return CLIPS.filter((c) => !q || c.title.toLowerCase().includes(q));
-  }
   if (lead.startsWith("f ")) {
     const q = raw.slice(2).trim().toLowerCase();
     return FILES.filter((f) => !q || score(q, f.title)).slice(0, 40);

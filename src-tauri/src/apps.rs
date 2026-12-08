@@ -78,7 +78,6 @@ mod fallback {
     pub fn power(_action: &str) -> Result<(), String> {
         Err("Windows only".into())
     }
-    pub fn paste() {}
 }
 
 #[cfg(not(windows))]
@@ -116,7 +115,7 @@ mod imp {
     };
     use windows::Win32::System::Shutdown::LockWorkStation;
     use windows::Win32::UI::Input::KeyboardAndMouse::{
-        SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, VIRTUAL_KEY, VK_CONTROL, VK_LWIN, VK_S,
+        SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, VIRTUAL_KEY, VK_LWIN, VK_S,
         VK_V, VK_W, VK_X,
     };
     use windows::Win32::UI::Shell::{
@@ -364,11 +363,6 @@ mod imp {
         unsafe {
             SendInput(&inputs, std::mem::size_of::<INPUT>() as i32);
         }
-    }
-
-    /// Ctrl+V into the app in front (pasting from the clipboard history).
-    pub fn paste() {
-        press(&[VK_CONTROL, VK_V]);
     }
 
     /// The buttons that open parts of Windows itself.

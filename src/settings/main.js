@@ -606,10 +606,10 @@ function launcher() {
       ${row(t("Open windows"), toggle("palette.windows"), t("Type w and a space to search only windows."))}
       ${row(t("Windows settings and tools"), toggle("palette.settings"), t("Display, Wi-Fi, Bluetooth, Device Manager…"))}
       ${row(t("Commands"), toggle("palette.commands"), t("Lock, sleep, shut down, empty the Recycle Bin, switch bars, hide the cat… Type > for commands only."))}
-      ${row(t("Calculator"), toggle("palette.calc"), t("Type a sum: 12*(3+4), 2^10, 200*15%, sqrt(2). Enter copies the answer."))}
+      ${row(t("Calculator"), toggle("palette.calc"), t("Type a sum: 12*(3+4), 2^10, 200*15%, sqrt(2). The answer shows as you type."))}
       ${row(t("Web search"), toggle("palette.web"), t("The last row searches the web. Type ? for the web only."))}
       ${row(t("Search engine"), select("palette.webEngine", { google: "Google", bing: "Bing", duckduckgo: "DuckDuckGo", yandex: "Yandex" }))}
-      ${row(t("Unit converter"), toggle("palette.units"), t("10 km to mi, 72f c, 5 gb mb, 1,5 saat dakika. Enter copies the number."))}
+      ${row(t("Unit converter"), toggle("palette.units"), t("10 km to mi, 72f c, 5 gb mb, 1,5 saat dakika. The answer shows as you type."))}
       ${row(t("Widget commands"), `<span class="row-hint">${t("With commands")}</span>`, t("timer 10m, note buy milk, todo pay rent, vol 30, mute, play, next."))}
     </div>
     <h3>${t("Files")}</h3>
@@ -625,16 +625,6 @@ function launcher() {
           .join("")}
         <div class="list-add"><button class="ghost" data-folder-add>${icon("plus")} ${t("Add a folder")}</button></div>
       </div>
-    </div>
-    <h3>${t("Clipboard history")}</h3>
-    <div class="card">
-      ${row(t("Keep a clipboard history"), toggle("palette.clipboard.enabled"), t("Type c and a space in the launcher. Copies that password managers mark as private are never kept."))}
-      ${hk("hotkeys.openClipboard", t("Shortcut"), t("Opens the launcher on the clipboard history. Win+V stays Windows' own."))}
-      ${row(t("Paste right away"), toggle("palette.clipboard.paste"), t("Enter pastes into the app you were in. Off: it only copies."))}
-      ${row(t("Keep it after a restart"), toggle("palette.clipboard.persist"), t("Saved encrypted, readable only by your Windows account."))}
-      ${row(t("How many to keep"), select("palette.clipboard.max", { 50: "50", 100: "100", 200: "200", 500: "500" }), t("Pinned entries always stay. At most 12 pictures."))}
-      ${row(t("Ignore these apps"), text("palette.clipboard.ignore", "KeePassXC.exe, 1Password.exe"), t("Program names, separated by commas."))}
-      ${row(t("Clear the history"), `<button class="ghost" data-clip-clear>${icon("trash")} ${t("Clear it")}</button>`, t("Pinned entries stay."))}
     </div>
     <h3>${t("Your commands")}</h3>
     <div class="card">
@@ -693,7 +683,7 @@ function youtubePage() {
   else tools = t("Not downloaded yet. The first link downloads them.");
   const signed = y.signedIn == null ? t("Unknown until something plays") : y.signedIn ? t("Signed in") : t("Not signed in: YouTube may play ads");
   return `<h2>${t("YouTube audio")}</h2>
-    <p class="lead">${t("Podcasts, talks and stand-up as sound only: paste a YouTube link (or copy it and click the YouTube widget) and it plays from the dock, with no browser tab. Pause, skip and seek from the dock or with your keyboard's media keys.")}</p>
+    <p class="lead">${t("Podcasts, talks and stand-up as sound only: paste a YouTube link into the YouTube widget and it plays from the dock, with no browser tab. Pause, skip and seek from the dock or with your keyboard's media keys.")}</p>
     <div class="card">
       ${row(t("YouTube audio"), toggle("youtube.enabled"), t("Add the YouTube audio widget to a bar in Bars & widgets."))}
     </div>
@@ -741,7 +731,6 @@ function hotkeys() {
       ${hk("hotkeys.toggleFps", t("Start or stop the FPS counter"))}
       ${hk("hotkeys.toggleFpsOverlay", t("Show or hide the FPS counter on the screen"))}
       ${hk("hotkeys.openLauncher", t("Open Dynamic Launcher"))}
-      ${hk("hotkeys.openClipboard", t("Open the clipboard history"))}
     </div>`;
 }
 
@@ -1103,11 +1092,6 @@ app.addEventListener("click", async (e) => {
   if ("folderDel" in d) {
     config.palette.files.folders.splice(Number(el.closest("[data-folder]").dataset.folder), 1);
     return changed({ rerender: true });
-  }
-  if ("clipClear" in d) {
-    if (!(await confirmBox(t("Clear the clipboard history? Pinned entries stay.")))) return;
-    await call("palette_clipboard_clear").catch(() => {});
-    return flash();
   }
   if ("scriptAdd" in d) {
     config.palette.scripts.push({ name: "", command: "", shell: "powershell", keepOpen: true });

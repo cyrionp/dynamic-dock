@@ -1769,18 +1769,6 @@ body.is-demo {
   cursor: text;
 }
 
-.yt-error .chip-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11px;
-}
-
-.yt-error .chip-btn .ic {
-  width: 12px;
-  height: 12px;
-}
-
 .yt-engine {
   color: var(--muted);
   font-weight: 400;

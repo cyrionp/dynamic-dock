@@ -540,14 +540,6 @@ kbd {
 
 /* ---------- phase 2 rows ---------- */
 
-.row-ic img.thumb {
-  width: 32px;
-  height: 32px;
-  object-fit: cover;
-  border-radius: 7px;
-  box-shadow: 0 0 0 1px var(--line);
-}
-
 .row-title .arg {
   margin-left: 4px;
   padding: 1px 7px;
@@ -555,10 +547,4 @@ kbd {
   background: color-mix(in srgb, var(--accent) 18%, transparent);
   color: var(--accent);
   font-size: 12.5px;
-}
-
-.tag.is-pinned .ic {
-  width: 13px;
-  height: 13px;
-  color: var(--accent);
 }

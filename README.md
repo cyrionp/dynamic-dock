@@ -26,21 +26,17 @@ JavaScript and CSS, so the whole app stays small and light on RAM and CPU.
   the box grows out of) and type: apps from Start, open windows, Windows
   settings pages and tools, commands for the dock and the computer (lock,
   sleep, shut down, empty the Recycle Bin, switch bars, hide the cat…), a
-  calculator (`12*(3+4)`, `2^10`, `200*15%`; Enter copies the answer) and a
+  calculator (`12*(3+4)`, `2^10`, `200*15%`) and a
   web search. It learns what you pick for what you type and puts it first
   next time. `↵` opens or switches to a running app, `⇧↵` opens a new
   window, `Ctrl+↵` runs as administrator and `Ctrl+K` shows more actions
-  (open file location, copy path, pin to the dock…). Start with `=` for
+  (open file location, pin to the dock…). Start with `=` for
   sums only, `>` for commands, `w ` for windows, `?` for the web. Searching
   happens in Rust in a few milliseconds and nothing runs while the box is
-  closed. If another app (PowerToys Run, for one) already holds
+  closed. The dock never reads, watches or writes the clipboard: sums and
+  conversions show their answer in the box. If another app (PowerToys Run, for one) already holds
   `Alt+Space`, the dock offers another shortcut; **Settings → Launcher** has
   the rest.
-  - **Clipboard history:** `c ` (or a shortcut of its own) lists what you
-    copied, text and pictures; Enter pastes it into the app you were in, and
-    entries can be pinned. It is saved encrypted with your Windows account
-    (DPAPI), and copies that password managers mark as private, or that come
-    from apps you exclude, are never kept.
   - **Files:** your Desktop, Downloads, recently opened files and any folders
     you add; `f ` searches files only. Folders are watched, so new files
     show up at once.
@@ -54,7 +50,7 @@ JavaScript and CSS, so the whole app stays small and light on RAM and CPU.
 - **Folders.** Drag an app onto another and hold to make a folder, as on a
   phone; drop more apps on it, rename it, take apps out or ungroup it.
 - **30+ widgets:** apps, launcher, Start, search, Task View, Widgets,
-  notifications, quick settings, clipboard, snipping tool, Explorer, Windows
+  notifications, quick settings, Windows clipboard (Win+V), snipping tool, Explorer, Windows
   settings, Run, show desktop, tray apps, clock with calendar, weather, media
   player, YouTube audio, volume with output device switcher, CPU/RAM/disk stats, network,
   battery, recycle bin, power menu, stopwatch, countdown timers, notes, to-do,
@@ -193,7 +189,7 @@ Layout:
 - `src/settings` – the settings window.
 - `src/launcher` – Dynamic Launcher's page; its search lives in
   `src-tauri/src/palette` (fuzzy matching, learning, calculator, the
-  built-in settings pages and commands, clipboard history, file index, unit
+  built-in settings pages and commands, file index, unit
   converter and widget commands).
 - `src/lib` – shared config schema, themes, icons and translations.
 
