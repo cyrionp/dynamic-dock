@@ -319,7 +319,16 @@ fn save_config(value: Value, app: AppHandle) -> Result<(), String> {
     apply_hotkeys(&app);
     palette::apply_settings(&app);
     youtube::apply_settings();
+    apply_explorer_hooks();
     Ok(())
+}
+
+/// The two places the dock stands between apps and Explorer's taskbar,
+/// each only while its setting is on.
+fn apply_explorer_hooks() {
+    let shell = config::shell();
+    taskband::apply(shell.app_badges);
+    tray_host::apply(shell.tray_menus);
 }
 
 #[tauri::command]
@@ -858,7 +867,7 @@ pub fn run() {
             tasks::init(handle);
             badges::init(handle);
             taskband::init(handle);
-            tray_host::init(handle);
+            apply_explorer_hooks();
             media::init(handle);
             audio::init(handle);
             system::init(handle);

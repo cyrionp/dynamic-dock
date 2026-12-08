@@ -272,6 +272,11 @@ export function defaults() {
       autoHide: "off",
       hideOnFullscreen: true,
       popupSpace: 520,
+      // Background apps open their own tray menu (a stand-in window in
+      // front of Explorer's taskbar; experimental, off).
+      trayMenus: false,
+      // Unread badges from apps' taskbar buttons.
+      appBadges: true,
     },
     hotkeys: {
       nextBar: "Ctrl+Alt+Right",

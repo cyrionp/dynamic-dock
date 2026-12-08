@@ -79,11 +79,13 @@ JavaScript and CSS, so the whole app stays small and light on RAM and CPU.
   YouTube's terms ask that videos are watched in YouTube's player; the light
   engine is meant for your own listening.
 - **Background apps.** The tray widget lists the apps in the notification
-  area. Clicking one works as on the taskbar: left opens the app, right shows
-  the app's own menu (Open, Settings, Quit…). The dock keeps a hidden window
-  that sees the apps' tray calls and hands each one on to Explorer unchanged,
-  so it knows which window and message belong to each icon; nothing is read
-  from other programs' memory.
+  area; clicking one opens the app. With **Settings → General → Background
+  apps open their own menu** (experimental, off by default) a right click
+  shows the app's own menu (Open, Settings, Quit…): the dock then keeps a
+  hidden window in front of Explorer's taskbar that sees the apps' tray calls
+  and hands each one on to Explorer unchanged. It is off by default because
+  Explorer talks to that window too, and it can get in the way of copying
+  and pasting files.
 - **FPS counter.** Start and stop it from its widget (or `Ctrl+Alt+F`); it
   updates once a second and goes back to zero when stopped. **Show on the
   screen** (or `Ctrl+Alt+O`) puts a small counter over a running game: drag

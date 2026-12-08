@@ -33,6 +33,12 @@ pub struct Shell {
     pub hide_on_fullscreen: bool,
     /// Room above the bar for pop-ups and magnified icons, in CSS pixels.
     pub popup_space: f64,
+    /// Background apps open their own tray menu (`tray_host`). Off by
+    /// default: it puts a window of the dock's in front of Explorer's
+    /// taskbar, which Explorer itself also talks to.
+    pub tray_menus: bool,
+    /// Unread badges from apps' taskbar buttons (`taskband`).
+    pub app_badges: bool,
 }
 
 impl Default for Shell {
@@ -45,6 +51,8 @@ impl Default for Shell {
             auto_hide: "off".into(),
             hide_on_fullscreen: true,
             popup_space: 520.0,
+            tray_menus: false,
+            app_badges: true,
         }
     }
 }
