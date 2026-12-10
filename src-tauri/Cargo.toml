@@ -37,6 +37,8 @@ windows = { version = "0.62", features = [
   "Media_Playback",
   "Storage_Streams",
   "Devices_Enumeration",
+  # Experimental: Bluetooth devices and their batteries.
+  "Devices_Bluetooth",
   "Media_Devices",
   # Master volume (Core Audio).
   "Win32_Media_Audio",
@@ -51,6 +53,10 @@ windows = { version = "0.62", features = [
   "Win32_Foundation",
   "Win32_Graphics_Dwm",
   "Win32_Graphics_Gdi",
+  # Experimental file shelf: shrinking pictures (WIC).
+  "Win32_Graphics_Imaging",
+  # Experimental HUD: the keyboard language's name.
+  "Win32_Globalization",
   "Win32_Storage_EnhancedStorage",
   "Win32_Storage_FileSystem",
   "Win32_Storage_Packaging_Appx",
@@ -98,6 +104,8 @@ tauri-plugin-autostart = "2"
 tauri-plugin-global-shortcut = "2"
 # A second launch opens Settings instead of a second dock.
 tauri-plugin-single-instance = "2"
+# Dragging files out of the experimental file shelf.
+tauri-plugin-drag = "2"
 
 [profile.release]
 codegen-units = 1

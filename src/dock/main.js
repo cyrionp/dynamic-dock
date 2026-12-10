@@ -12,7 +12,8 @@ import { icon } from "../lib/icons.js";
 import { escapeHtml } from "../lib/util.js";
 import { WIDGETS } from "./widgets/index.js";
 import { pinFromTaskbar } from "./widgets/apps.js";
-import { env as envSource } from "./data.js";
+import { env as envSource, volume as volumeSource } from "./data.js";
+import { createHud } from "./hud.js";
 import { createCat } from "./cat.js";
 import { createEffects } from "./effects.js";
 import { createBackground } from "./background.js";
@@ -85,6 +86,7 @@ function applyConfig() {
 function itemContext(item) {
   return {
     motion: config.motion,
+    experimental: config.experimental,
     bars: config.bars,
     hotkeys: config.hotkeys,
     barIndex,
@@ -467,6 +469,48 @@ function applyCat() {
   cat.update(config.cat);
 }
 
+/* ---------- the experimental pill (HUD) ---------- */
+
+let hud = null;
+
+function hudAnchor() {
+  const cur = barsEl.querySelector(".bar.is-current");
+  if (!cur) return null;
+  if (config.experimental.hudPosition === "volume") {
+    const v = cur.querySelector(".it-volume:not([hidden])");
+    if (v) return v.getBoundingClientRect();
+  }
+  // The middle of the dock: the bar's painted parts together.
+  const pills = [...cur.querySelectorAll(".pill")].map((p) => p.getBoundingClientRect()).filter((r) => r.width);
+  if (!pills.length) return null;
+  const left = Math.min(...pills.map((r) => r.left));
+  const right = Math.max(...pills.map((r) => r.right));
+  const topEdge = Math.min(...pills.map((r) => r.top));
+  const bottom = Math.max(...pills.map((r) => r.bottom));
+  return { left, right, width: right - left, top: topEdge, bottom, height: bottom - topEdge };
+}
+
+/** One pill, on the main screen's dock; it listens only while a switch
+ * that uses it is on (Rust sends nothing otherwise anyway). */
+function startHud() {
+  if (!isPrimaryDock || !inTauri || hud) return;
+  hud = createHud({
+    layer: document.getElementById("layer"),
+    anchor: hudAnchor,
+    quiet: () => isOpen() || Boolean(env.fullscreen) || forcedHidden,
+    top: () => config.shell.position === "top",
+  });
+  on("hud://show", (h) => {
+    if (!config.experimental.hud) return;
+    // The volume widget follows along without waiting for its next reading.
+    if (h?.kind === "volume") volumeSource.set({ level: h.level, muted: h.muted });
+    hud.handle(h);
+  });
+  on("bluetooth://change", (c) => {
+    if (config.experimental.bluetooth) hud.bluetooth(c);
+  });
+}
+
 /* ---------- settings ---------- */
 
 function openSettings(section) {
@@ -609,6 +653,7 @@ async function boot() {
   applyConfig();
   rebuild();
   applyCat();
+  startHud();
   armReturn();
   readVersion().catch(() => {});
   // One update check and offer, on the main screen's dock.

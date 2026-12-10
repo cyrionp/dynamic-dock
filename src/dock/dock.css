@@ -2724,3 +2724,347 @@ body.is-demo {
   width: 14px;
   height: 14px;
 }
+
+/* ---------- experimental: microphone and camera ---------- */
+
+.pv {
+  gap: 2px;
+}
+
+.pv .pv-ic[hidden] {
+  display: none;
+}
+
+.pv-ic {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.pv-ic::after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  right: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+
+.pv-ic.is-mic,
+.pv-dot.is-mic {
+  color: #ff9f2e;
+}
+
+.pv-ic.is-cam,
+.pv-dot.is-cam {
+  color: #3ddc84;
+}
+
+.pv-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.pv-list {
+  display: grid;
+  gap: 2px;
+}
+
+.pv-app {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 8px;
+}
+
+.pv-app-ic {
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+}
+
+.pv-app-ic .ic {
+  width: 16px;
+  height: 16px;
+}
+
+/* ---------- experimental: Bluetooth ---------- */
+
+.bt {
+  gap: 2px;
+}
+
+.bt.is-none .ic {
+  opacity: 0.55;
+}
+
+.bt-n {
+  font-family: var(--num);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.bt.is-low::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ff5f57;
+}
+
+.bt-dev .ic {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.bt-dev.is-low em {
+  color: #ff7b72;
+}
+
+/* ---------- experimental: the file shelf ---------- */
+
+.shelf .sh-badge {
+  position: absolute;
+  top: 3px;
+  right: 2px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font: 600 10px/15px var(--num);
+  font-style: normal;
+  text-align: center;
+}
+
+.shelf .sh-badge:empty {
+  display: none;
+}
+
+.shelf.is-drop {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+  transform: scale(1.12);
+}
+
+.shelf.is-took .ic {
+  animation: sh-took calc(420ms * var(--speed)) var(--spring);
+}
+
+@keyframes sh-took {
+  from {
+    transform: translateY(-8px) scale(0.8);
+    opacity: 0.4;
+  }
+}
+
+.sh-count {
+  color: var(--muted);
+  font-style: normal;
+  font-weight: 400;
+  font-size: 11px;
+}
+
+.sh-list {
+  display: grid;
+  gap: 2px;
+  max-height: 320px;
+  overflow: auto;
+}
+
+.sh-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px;
+  border-radius: 8px;
+  cursor: grab;
+}
+
+.sh-row:hover {
+  background: var(--hover);
+}
+
+.sh-row.is-sel {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.sh-row.is-gone {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.sh-check {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+}
+
+.sh-row.is-sel .sh-check {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.sh-check .ic {
+  width: 12px;
+  height: 12px;
+}
+
+.sh-ic {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+
+.sh-ic .ic {
+  width: 18px;
+  height: 18px;
+}
+
+.sh-name {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sh-name small {
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
+.sh-btns {
+  display: flex;
+  gap: 0;
+  opacity: 0;
+  transition: opacity var(--t-fast);
+}
+
+.sh-row:hover .sh-btns,
+.sh-row.is-sel .sh-btns {
+  opacity: 1;
+}
+
+.sh-btns .icon-btn {
+  width: 24px;
+  height: 24px;
+}
+
+.sh-resize {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 6px 32px;
+  font-size: 11.5px;
+}
+
+.sh-resize span {
+  white-space: nowrap;
+}
+
+.sh-resize .select {
+  height: 28px;
+}
+
+.sh-resize .btn-primary {
+  white-space: nowrap;
+}
+
+.sh-empty {
+  text-align: center;
+  padding: 12px 0;
+}
+
+.sh-empty .ic {
+  width: 28px;
+  height: 28px;
+  opacity: 0.6;
+}
+
+/* ---------- experimental: the pill (HUD) ---------- */
+
+.hud {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 96px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: var(--pop);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(8px) scale(0.92);
+  transition: opacity var(--t-med) var(--ease), transform var(--t-med) var(--spring);
+}
+
+.hud.from-top {
+  transform: translateY(-8px) scale(0.92);
+}
+
+.hud.is-on {
+  opacity: 1;
+  transform: none;
+}
+
+.hud .ic {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.hud b {
+  font-family: var(--num);
+  font-weight: 600;
+}
+
+.hud[data-kind="low"] .ic {
+  color: #ff7b72;
+}
+
+.hud-track {
+  width: 90px;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--fg) 15%, transparent);
+  overflow: hidden;
+}
+
+.hud-track i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+  transition: transform var(--t-fast) var(--ease);
+}
+
+:root[data-reduce="true"] .hud {
+  transition: opacity var(--t-fast);
+  transform: none;
+}

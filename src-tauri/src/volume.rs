@@ -11,6 +11,11 @@ pub struct Volume {
     pub muted: bool,
 }
 
+/// Passed with every change the dock itself makes, so the experimental HUD
+/// (`exp::hud`) can tell them apart and not show a second pill for them.
+#[cfg(windows)]
+pub const DOCK_CONTEXT: windows_core::GUID = windows_core::GUID::from_u128(0x6d0c_7a11_4b1e_4d0c_9f3a_d0c4_0001_0001);
+
 #[cfg(windows)]
 pub use imp::{change, get};
 
@@ -70,13 +75,13 @@ mod imp {
             };
             if let Some(next) = next {
                 let next = next.clamp(0.0, 1.0);
-                e.SetMasterVolumeLevelScalar(next, std::ptr::null()).map_err(|e| e.message())?;
+                e.SetMasterVolumeLevelScalar(next, &super::DOCK_CONTEXT).map_err(|e| e.message())?;
                 if next > current {
-                    let _ = e.SetMute(false, std::ptr::null());
+                    let _ = e.SetMute(false, &super::DOCK_CONTEXT);
                 }
             }
             if let Some(m) = mute {
-                let _ = e.SetMute(m, std::ptr::null());
+                let _ = e.SetMute(m, &super::DOCK_CONTEXT);
             }
         }
         Ok(read(&e))

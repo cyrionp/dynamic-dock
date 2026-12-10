@@ -9,7 +9,10 @@ mod apps;
 mod backgrounds;
 mod badges;
 mod audio;
+#[cfg(windows)]
+mod bt;
 mod config;
+mod exp;
 mod fps;
 mod icons;
 mod log;
@@ -320,6 +323,7 @@ fn save_config(value: Value, app: AppHandle) -> Result<(), String> {
     palette::apply_settings(&app);
     youtube::apply_settings();
     apply_explorer_hooks();
+    exp::apply(&app);
     Ok(())
 }
 
@@ -617,6 +621,59 @@ fn youtube_forget(id: String) -> Result<(), String> {
     youtube::forget(&id)
 }
 
+/* ---------------- experimental features ---------------- */
+
+#[tauri::command]
+fn privacy_state() -> exp::privacy::PrivacyState {
+    exp::privacy::snapshot()
+}
+
+#[tauri::command]
+fn bluetooth_state() -> exp::bluetooth::BtState {
+    exp::bluetooth::snapshot()
+}
+
+/// A Bluetooth widget is (or no longer is) on the dock.
+#[tauri::command]
+fn bluetooth_watch(on: bool) {
+    exp::bluetooth::set_watched(on);
+}
+
+#[tauri::command]
+async fn shelf_list(app: AppHandle) -> Result<Vec<exp::shelf::ShelfItem>, String> {
+    exp::shelf::list(&app)
+}
+
+#[tauri::command]
+async fn shelf_add(paths: Vec<String>, app: AppHandle) -> Result<Vec<exp::shelf::ShelfItem>, String> {
+    exp::shelf::add(&app, paths)
+}
+
+#[tauri::command]
+async fn shelf_remove(paths: Vec<String>, app: AppHandle) -> Result<Vec<exp::shelf::ShelfItem>, String> {
+    exp::shelf::remove(&app, paths)
+}
+
+#[tauri::command]
+async fn shelf_open(path: String, app: AppHandle) -> Result<(), String> {
+    exp::shelf::open(&app, &path)
+}
+
+#[tauri::command]
+async fn shelf_reveal(path: String, app: AppHandle) -> Result<(), String> {
+    exp::shelf::reveal(&app, &path)
+}
+
+#[tauri::command]
+async fn shelf_zip(paths: Vec<String>, app: AppHandle) -> Result<Vec<exp::shelf::ShelfItem>, String> {
+    exp::shelf::zip(&app, paths)
+}
+
+#[tauri::command]
+async fn shelf_resize(path: String, max: u32, format: String, app: AppHandle) -> Result<Vec<exp::shelf::ShelfItem>, String> {
+    exp::shelf::resize(&app, path, max, format)
+}
+
 /* ---------------- Dynamic Launcher ---------------- */
 
 #[tauri::command]
@@ -759,6 +816,8 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        // Dragging files out of the experimental file shelf.
+        .plugin(tauri_plugin_drag::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             None,
@@ -855,7 +914,17 @@ pub fn run() {
             youtube_install,
             youtube_remove_tools,
             youtube_sign_in,
-            youtube_forget
+            youtube_forget,
+            privacy_state,
+            bluetooth_state,
+            bluetooth_watch,
+            shelf_list,
+            shelf_add,
+            shelf_remove,
+            shelf_open,
+            shelf_reveal,
+            shelf_zip,
+            shelf_resize
         ])
         .setup(|app| {
             let handle = app.handle();
@@ -874,6 +943,8 @@ pub fn run() {
             fps::init(handle);
             youtube::init(handle);
             apply_hotkeys(handle);
+            // Experimental features: only those switched on start anything.
+            exp::apply(handle);
             // The launcher's window is made once the dock is up, so it
             // never slows the start down.
             let later = handle.clone();

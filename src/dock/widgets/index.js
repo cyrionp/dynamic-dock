@@ -8,6 +8,7 @@ import { stats, network, battery, recycle, power, tray } from "./system.js";
 import { stopwatch, countdown, notesWidget, todo } from "./productivity.js";
 import { fps } from "./fps.js";
 import { youtubeWidget } from "./youtube.js";
+import { privacyWidget, bluetoothWidget, shelfWidget } from "./experimental.js";
 
 export const WIDGETS = {
   apps,
@@ -45,4 +46,7 @@ export const WIDGETS = {
   countdown,
   notes: notesWidget,
   todo,
+  privacy: privacyWidget,
+  bluetooth: bluetoothWidget,
+  shelf: shelfWidget,
 };

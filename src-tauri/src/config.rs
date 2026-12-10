@@ -187,3 +187,39 @@ pub fn shell() -> Shell {
 pub fn hotkeys() -> Hotkeys {
     section("hotkeys")
 }
+
+/// Experimental features (`src-tauri/src/exp`), each off until the user
+/// turns it on in Settings > Experimental. Nothing of theirs runs while off.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Experimental {
+    /// Microphone and camera in use (`exp::privacy`).
+    pub privacy: bool,
+    /// Volume, Caps Lock and keyboard language pill (`exp::hud`).
+    pub hud: bool,
+    pub hud_volume: bool,
+    pub hud_caps: bool,
+    pub hud_lang: bool,
+    /// Bluetooth devices and their batteries (`exp::bluetooth`).
+    pub bluetooth: bool,
+    /// The file shelf (`exp::shelf`).
+    pub shelf: bool,
+}
+
+impl Default for Experimental {
+    fn default() -> Self {
+        Self {
+            privacy: false,
+            hud: false,
+            hud_volume: true,
+            hud_caps: true,
+            hud_lang: true,
+            bluetooth: false,
+            shelf: false,
+        }
+    }
+}
+
+pub fn experimental() -> Experimental {
+    section("experimental")
+}

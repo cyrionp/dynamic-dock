@@ -70,19 +70,17 @@ mod windows_impl {
     use std::sync::{Mutex, OnceLock};
     use std::time::Duration;
     use tauri::{AppHandle, Emitter};
-    use windows_core::{interface, IInspectable, IUnknown, IUnknown_Vtbl, Interface, GUID, HRESULT, HSTRING, PCWSTR};
-    use windows::Devices::Enumeration::{DeviceInformation, DeviceInformationKind, DeviceWatcher};
-    use windows::Foundation::{IReference, TypedEventHandler};
+    use windows_core::{interface, IUnknown, IUnknown_Vtbl, GUID, HRESULT, HSTRING, PCWSTR};
+    use crate::bt::{lookup, props};
+    use windows::Devices::Enumeration::{DeviceInformation, DeviceWatcher};
+    use windows::Foundation::TypedEventHandler;
     use windows::Media::Devices::{AudioDeviceRole, MediaDevice};
     use windows::Win32::Media::Audio::{eCommunications, eConsole, eMultimedia, ERole};
     use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_ALL, COINIT_MULTITHREADED};
-    use windows_collections::IIterable;
 
     /// PKEY_AudioEndpoint_FormFactor.
     const FORM_FACTOR: &str = "{1da5d803-d492-4edd-8c23-e0c0ffee7f0e} 0";
     const CONTAINER_ID: &str = "System.Devices.ContainerId";
-    /// DEVPKEY_Bluetooth_Battery: what the Bluetooth settings page shows.
-    const BATTERY: &str = "{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2";
     /// Everything built into the computer shares this container.
     const COMPUTER_CONTAINER: GUID = GUID::from_u128(0x00000000_0000_0000_ffff_ffffffffffff);
 
@@ -223,15 +221,6 @@ mod windows_impl {
         Ok(())
     }
 
-    fn props(keys: &[&str]) -> IIterable<HSTRING> {
-        IIterable::from(keys.iter().map(|k| HSTRING::from(*k)).collect::<Vec<_>>())
-    }
-
-    fn lookup<T: windows::core::RuntimeType + 'static>(info: &DeviceInformation, key: &str) -> Option<T> {
-        let value: IInspectable = info.Properties().ok()?.Lookup(&HSTRING::from(key)).ok()?;
-        value.cast::<IReference<T>>().ok()?.Value().ok()
-    }
-
     /// `\\?\SWD#MMDEVAPI#{0.0.0.00000000}.{…}#{…}` → `{0.0.0.00000000}.{…}`,
     /// the endpoint id Core Audio (and IPolicyConfig) understands.
     fn endpoint_id(winrt_id: &str) -> Option<String> {
@@ -270,7 +259,7 @@ mod windows_impl {
             };
             let (bluetooth, battery) = lookup::<GUID>(&info, CONTAINER_ID)
                 .filter(|c| *c != COMPUTER_CONTAINER)
-                .map(read_bluetooth)
+                .map(crate::bt::read_container)
                 .unwrap_or((false, None));
             devices.push(AudioDevice {
                 id,
@@ -283,28 +272,5 @@ mod windows_impl {
         }
         devices.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
         Ok(devices)
-    }
-
-    /// Whether the physical device behind an endpoint is Bluetooth, and its
-    /// battery if one of its parts (usually the hands-free one) reports it.
-    fn read_bluetooth(container: GUID) -> (bool, Option<u8>) {
-        let filter = HSTRING::from(format!("System.Devices.ContainerId:=\"{{{container:?}}}\""));
-        let Ok(parts) = DeviceInformation::FindAllAsyncWithKindAqsFilterAndAdditionalProperties(
-            &filter,
-            &props(&[BATTERY]),
-            DeviceInformationKind::Device,
-        )
-        .and_then(|op| op.join()) else {
-            return (false, None);
-        };
-
-        let mut bluetooth = false;
-        let mut battery = None;
-        for part in parts {
-            let id = part.Id().map(|s| s.to_string().to_ascii_uppercase()).unwrap_or_default();
-            bluetooth |= id.starts_with("BTH");
-            battery = battery.or(lookup::<u8>(&part, BATTERY).filter(|b| *b <= 100));
-        }
-        (bluetooth, battery)
     }
 }
