@@ -607,6 +607,10 @@ function launcher() {
       }
     </div>
     <div class="cat-opts${off}">
+    <h3>${t("Look")}</h3>
+    <div class="card">
+      ${row(t("Launcher opacity"), range("palette.opacity", 0.3, 1, 0.01), t("Only the launcher. The dock and its panels keep their own opacity (Appearance)."))}
+    </div>
     <h3>${t("What it searches")}</h3>
     <div class="card">
       ${row(t("Apps"), `<span class="row-hint">${t("Always")}</span>`, t("Everything in Start, and the Shortcuts widget's entries."))}
