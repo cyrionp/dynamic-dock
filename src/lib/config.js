@@ -320,6 +320,8 @@ export function defaults() {
     // Dynamic Launcher (src/launcher, src-tauri/src/palette).
     palette: {
       enabled: true,
+      // The launcher's background opacity, apart from the dock's (look.opacity).
+      opacity: 0.97,
       // Keep its window made and hidden, so it opens at once.
       keepReady: true,
       windows: true,

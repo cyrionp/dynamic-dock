@@ -67,6 +67,7 @@ async function applyConfig() {
   if (inTauri) env = { ...env, ...((await call("palette_env").catch(() => null)) || {}) };
   applyLook(root, config.look, env);
   root.style.setProperty("--speed", String(1 / Math.max(0.25, config.motion.speed)));
+  root.style.setProperty("--launcher-opacity", String(Math.min(1, Math.max(0.3, Number(config.palette.opacity ?? 0.97)))));
   root.dataset.reduce = String(config.motion.reduce || matchMedia("(prefers-reduced-motion: reduce)").matches);
   document.getElementById("custom-css").textContent = config.look.customCss || "";
   input.placeholder = t("Search apps, windows, settings, or type a sum");

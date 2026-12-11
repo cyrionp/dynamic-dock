@@ -11,6 +11,8 @@
   --bg: #14161d;
   --pop: #1b1e27;
   --bg-opacity: 0.86;
+  /* The launcher's own opacity (Settings > Launcher), apart from the dock's. */
+  --launcher-opacity: 0.97;
   --fg: #eef1f8;
   --muted: rgba(238, 241, 248, 0.6);
   --accent: #7c9cff;
@@ -90,7 +92,7 @@ body.is-demo {
   position: relative;
   width: min(680px, 100%);
   border-radius: calc(var(--radius) + 6px);
-  background: color-mix(in srgb, var(--pop) calc(var(--bg-opacity) * 100% + 8%), transparent);
+  background: color-mix(in srgb, var(--pop) calc(var(--launcher-opacity) * 100%), transparent);
   border: 1px solid var(--line);
   box-shadow:
     0 24px 70px rgba(0, 0, 0, 0.45),
