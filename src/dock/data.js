@@ -172,6 +172,37 @@ export function subscribeStats(fn, ms = 2000) {
   };
 }
 
+/* ---------- experimental features ---------- */
+
+// Microphone and camera in use (Rust: exp/privacy.rs).
+export const privacy = source({
+  initial: { microphone: [], camera: [] },
+  start(s) {
+    if (!inTauri) return s.set(demo.privacy);
+    listen("privacy://state", s);
+    call("privacy_state").then((v) => v && s.set(v)).catch(() => {});
+  },
+});
+
+// Connected Bluetooth devices (Rust: exp/bluetooth.rs). While a widget
+// shows them, Rust keeps their batteries fresh.
+let btListening = false;
+export const bluetooth = source({
+  initial: { available: false, devices: [] },
+  start(s) {
+    if (!inTauri) return s.set(demo.bluetooth);
+    call("bluetooth_watch", { on: true }).catch(() => {});
+    if (!btListening) {
+      btListening = true;
+      listen("bluetooth://state", s);
+    }
+    call("bluetooth_state").then((v) => v && s.set(v)).catch(() => {});
+  },
+  stop() {
+    if (inTauri) call("bluetooth_watch", { on: false }).catch(() => {});
+  },
+});
+
 /* ---------- icons ---------- */
 
 const iconCache = new Map();

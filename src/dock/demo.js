@@ -38,6 +38,25 @@ function preview(w) {
 
 export const demo = {
   preview,
+  privacy: {
+    microphone: [{ name: "Discord", path: "C:\\Program Files\\Discord.exe" }],
+    camera: [{ name: "WindowsCamera", path: "" }],
+  },
+  bluetooth: {
+    available: true,
+    devices: [
+      { id: "1", name: "MX Master 3S", kind: "mouse", battery: 64 },
+      { id: "2", name: "Xbox Wireless Controller", kind: "gamepad", battery: 12 },
+      { id: "3", name: "WH-1000XM5", kind: "headphones", battery: 80 },
+      { id: "4", name: "Keychron K2", kind: "keyboard", battery: null },
+    ],
+  },
+  shelf: [
+    { path: "C:\\Users\\me\\Desktop\\Holiday.jpg", name: "Holiday.jpg", exists: true, dir: false, size: 4812031, image: true },
+    { path: "C:\\Users\\me\\Documents\\Report.pdf", name: "Report.pdf", exists: true, dir: false, size: 391022, image: false },
+    { path: "C:\\Users\\me\\Projects\\site", name: "site", exists: true, dir: true, size: 0, image: false },
+    { path: "C:\\Users\\me\\Downloads\\old.zip", name: "old.zip", exists: false, dir: false, size: 0, image: false },
+  ],
   tasks: [
     w(1, "Firefox", "Dynamic Dock — GitHub — Mozilla Firefox", { active: true }),
     w(2, "Firefox", "Rust documentation — Mozilla Firefox"),

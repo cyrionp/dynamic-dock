@@ -136,6 +136,23 @@ JavaScript and CSS, so the whole app stays small and light on RAM and CPU.
   and offers **Install** / **Later** right on the dock. **Settings → Updates**
   checks by hand and can turn the automatic check off.
 - **English and Turkish** interface; export, import and reset of all settings.
+- **Experimental** (each off until turned on in **Settings → Experimental**;
+  while off, nothing of it runs). None of them reads or changes the
+  clipboard, and none puts a window in front of Explorer's taskbar.
+  - *Microphone and camera:* a widget that appears while an app uses them
+    (orange dot: microphone, green: camera) and lists those apps. Read from
+    the record Windows keeps for its privacy settings, which isn't an
+    official API.
+  - *Volume, Caps Lock and language pill:* a 1.5-second pill over the dock
+    when the volume changes, Caps Lock goes on or off or the keyboard
+    language changes. No keyboard hook; the dock's own volume widget doesn't
+    bring a second pill. Windows' own volume display still shows too.
+  - *Bluetooth devices:* mice, keyboards, game pads and headphones with the
+    battery Windows knows; a pill when one connects or disconnects and one
+    warning under 15%.
+  - *File shelf:* drop files and folders on the Shelf widget, drag them out
+    later (always as a copy), zip them, or make a smaller JPG/PNG copy of a
+    picture. Originals are never changed.
 
 ## Getting the taskbar back
 

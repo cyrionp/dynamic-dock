@@ -16,6 +16,7 @@ import {
   makeItem,
   hasApps,
   newUid,
+  itemAllowed,
 } from "../lib/config.js";
 import { THEMES, themeColors } from "../lib/themes.js";
 import { FX_PRESETS, EFFECTS_OFF, presetEffects, matchesPreset } from "../lib/effects.js";
@@ -100,6 +101,7 @@ const SECTIONS = [
   ["launcher", "search", "Launcher"],
   ["youtube", "youtube", "YouTube audio"],
   ["hotkeys", "keyboard", "Shortcuts"],
+  ["experimental", "flask", "Experimental"],
   ["updates", "download", "Updates & about"],
 ];
 
@@ -490,7 +492,7 @@ function itemRow(item, zone, index, bar) {
       <div class="item-head">
         <span class="item-drag">${icon("drag")}</span>
         <span class="item-ic">${icon(meta.icon)}</span>
-        <span class="item-name">${escapeHtml(t(meta.label))}${item.type === "apps" && item.opts.pinned.length ? ` <em>${t("{n} pinned", { n: item.opts.pinned.length })}</em>` : ""}</span>
+        <span class="item-name">${escapeHtml(t(meta.label))}${item.type === "apps" && item.opts.pinned.length ? ` <em>${t("{n} pinned", { n: item.opts.pinned.length })}</em>` : ""}${itemAllowed(config, item.type) ? "" : ` <em>${t("Experimental, turned off")}</em>`}</span>
         <span class="item-btns">
           <button class="icon-btn" data-move="-1" ${index === 0 ? "disabled" : ""} title="${t("Move left")}">${icon("left")}</button>
           <button class="icon-btn" data-move="1" ${index === list.length - 1 ? "disabled" : ""} title="${t("Move right")}">${icon("right")}</button>
@@ -722,6 +724,35 @@ function youtubePage() {
     </div>`;
 }
 
+function experimentalPage() {
+  const e = config.experimental;
+  const widget = (name) => t("Then add the {name} widget to a bar in Bars & widgets.", { name: t(name) });
+  return `<h2>${t("Experimental")}</h2>
+    <p class="lead">${t("New features that are still being tried out. Each one is off until you turn it on, and while it is off nothing of it runs. None of them reads or changes the clipboard.")}</p>
+    <h3>${t("Microphone and camera")}</h3>
+    <div class="card">
+      ${row(t("Show apps using the microphone or camera"), toggle("experimental.privacy"), `${t("An orange dot while an app uses the microphone, a green one for the camera. Read from the list Windows keeps for its privacy settings, which isn't an official interface, so an app can be missed or shown a little late.")} ${widget("Microphone and camera")}`)}
+    </div>
+    <h3>${t("Volume, Caps Lock and language pill")}</h3>
+    <div class="card">
+      ${row(t("Show a pill over the dock"), toggle("experimental.hud"), t("For about a second and a half when the volume changes, Caps Lock goes on or off, or the keyboard language changes. Windows' own volume display still shows too; it can't be turned off."))}
+      <div class="cat-opts${e.hud ? "" : " is-off"}">
+        ${row(t("Volume"), toggle("experimental.hudVolume"))}
+        ${row(t("Caps Lock"), toggle("experimental.hudCaps"), t("Checked five times a second; the dock doesn't watch the keyboard."))}
+        ${row(t("Keyboard language"), toggle("experimental.hudLang"))}
+        ${row(t("Where"), select("experimental.hudPosition", { center: "Over the middle of the dock", volume: "Over the Volume widget" }))}
+      </div>
+    </div>
+    <h3>${t("Bluetooth devices")}</h3>
+    <div class="card">
+      ${row(t("Show Bluetooth devices and batteries"), toggle("experimental.bluetooth"), `${t("Mice, keyboards, game pads and headphones, with the battery when the device tells Windows. A pill when one connects or disconnects, and one warning when a battery drops below 15%.")} ${widget("Bluetooth")}`)}
+    </div>
+    <h3>${t("File shelf")}</h3>
+    <div class="card">
+      ${row(t("File shelf"), toggle("experimental.shelf"), `${t("Drop files or folders on the Shelf widget, drag them out again later. It can zip them or make a smaller copy of a picture; your original files are never changed.")} ${widget("Shelf")}`)}
+    </div>`;
+}
+
 function hotkeys() {
   return `<h2>${t("Shortcuts")}</h2>
     <p class="lead">${t("Work anywhere in Windows. Click a box and press the keys you want; Backspace clears it.")}</p>
@@ -778,7 +809,7 @@ function updates() {
 
 function render() {
   const scroll = document.querySelector(".content")?.scrollTop ?? 0;
-  const body = { general, look, motion, background: backgroundPage, effects: effectsPage, cat, bars, launcher, youtube: youtubePage, hotkeys, updates }[section]();
+  const body = { general, look, motion, background: backgroundPage, effects: effectsPage, cat, bars, launcher, youtube: youtubePage, hotkeys, experimental: experimentalPage, updates }[section]();
   app.innerHTML = `<nav class="side">
       <div class="brand"><span class="logo"></span><div><b>Dynamic Dock</b><small>${t("Settings")}</small></div></div>
       ${SECTIONS.map(([id, ic, label]) => `<button class="nav ${id === section ? "is-on" : ""}" data-section="${id}">${icon(ic)}<span>${t(label)}</span></button>`).join("")}
@@ -840,7 +871,7 @@ function catalogPicker(zone) {
   const bar = config.bars[openBar];
   const groups = Object.entries(GROUPS)
     .map(([g, label]) => {
-      const items = Object.entries(CATALOG).filter(([, m]) => m.group === g);
+      const items = Object.entries(CATALOG).filter(([id, m]) => m.group === g && itemAllowed(config, id));
       return `<div class="cat-group"><div class="cat-title">${t(label)}</div><div class="cat-grid">${items
         .map(([id, m]) => {
           const taken = m.single && ZONES.some((z) => bar.items[z].some((x) => x.type === id));
@@ -1220,7 +1251,7 @@ app.addEventListener("change", async (e) => {
   }
   if (el.type === "checkbox") {
     setByPath(el.dataset.path, el.checked);
-    return changed({ rerender: el.dataset.path.startsWith("@") || el.dataset.path === "cat.enabled" || el.dataset.path === "palette.enabled" || el.dataset.path.startsWith("youtube.") || el.dataset.path.startsWith("effects.") || el.dataset.path.startsWith("background.") });
+    return changed({ rerender: el.dataset.path.startsWith("@") || el.dataset.path === "cat.enabled" || el.dataset.path === "palette.enabled" || el.dataset.path.startsWith("youtube.") || el.dataset.path.startsWith("experimental.") || el.dataset.path.startsWith("effects.") || el.dataset.path.startsWith("background.") });
   }
   if (el.tagName === "SELECT") {
     // Number settings stay numbers ("How many to keep").

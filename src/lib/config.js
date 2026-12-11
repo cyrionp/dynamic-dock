@@ -172,6 +172,25 @@ export const CATALOG = {
     group: "system",
     blurb: "Frames per second, also over a game",
   },
+  // Experimental (Settings > Experimental): offered only while their
+  // switch is on; with it off they stay in the saved bars but draw nothing.
+  privacy: {
+    label: "Microphone and camera",
+    icon: "mic",
+    group: "system",
+    blurb: "Shows which apps use them right now",
+    experimental: "privacy",
+    single: true,
+  },
+  bluetooth: {
+    label: "Bluetooth",
+    icon: "bluetooth",
+    group: "system",
+    blurb: "Connected devices and their batteries",
+    experimental: "bluetooth",
+    single: true,
+    options: { count: { type: "bool", label: "Show how many are connected", default: true } },
+  },
   recycle: { label: "Recycle Bin", icon: "trash", group: "system", blurb: "Open or empty it" },
   power: { label: "Power", icon: "power", group: "system", blurb: "Lock, sleep, restart, shut down" },
   stopwatch: { label: "Stopwatch", icon: "stopwatch", group: "productivity", blurb: "As many as you like" },
@@ -184,6 +203,14 @@ export const CATALOG = {
   },
   notes: { label: "Notes", icon: "note", group: "productivity", blurb: "Quick notes, saved as you type" },
   todo: { label: "To-do", icon: "check", group: "productivity", blurb: "A short to-do list" },
+  shelf: {
+    label: "Shelf",
+    icon: "inbox",
+    group: "productivity",
+    blurb: "Drop files here, drag them out later",
+    experimental: "shelf",
+    single: true,
+  },
   dockSettings: { label: "Dock settings", icon: "sliders", group: "dock", blurb: "Opens these settings" },
   barSwitcher: { label: "Bar switcher", icon: "dots", group: "dock", blurb: "Dots to switch bars" },
   separator: { label: "Separator", icon: "separator", group: "dock", blurb: "A thin line" },
@@ -407,6 +434,20 @@ export function defaults() {
       resume: true,
       rate: 1,
     },
+    // Experimental features (src-tauri/src/exp), each off until turned on
+    // in Settings > Experimental. While off, none of them runs anything.
+    experimental: {
+      privacy: false,
+      hud: false,
+      hudVolume: true,
+      hudCaps: true,
+      hudLang: true,
+      // Where the pill appears: over the middle of the dock, or over the
+      // Volume widget when there is one.
+      hudPosition: "center",
+      bluetooth: false,
+      shelf: false,
+    },
     updates: {
       // Look for a new release a little after start-up.
       auto: true,
@@ -449,6 +490,13 @@ function normaliseBar(bar, i) {
     items,
   };
 }
+
+/** Whether a catalog item may be used: experimental ones only while their
+ * switch is on. */
+export const itemAllowed = (config, type) => {
+  const flag = CATALOG[type]?.experimental;
+  return !flag || Boolean(config?.experimental?.[flag]);
+};
 
 /** True when some bar shows the open apps — one of them always must. */
 export const hasApps = (bars) => bars.some((b) => ZONES.some((z) => b.items[z].some((i) => i.type === "apps")));
