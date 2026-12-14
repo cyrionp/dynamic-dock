@@ -10,7 +10,11 @@
 //!   doesn't bring a second pill.
 //! - Language: the foreground window's keyboard layout every 500 ms.
 //!
-//! The worker only runs while the switch is on.
+//! - Each volume change is also passed to `exp::osd`, which hides Windows'
+//!   own volume display when that switch is on.
+//!
+//! The worker only runs while the pill or the hiding of Windows' volume
+//! display is on.
 
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -77,6 +81,8 @@ mod imp {
     const TICK: Duration = Duration::from_millis(200);
     const LANG_EVERY: Duration = Duration::from_millis(500);
     const SETTLE: Duration = Duration::from_millis(300);
+    const OSD_AGAIN: Duration = Duration::from_millis(600);
+    const OSD_TICK: Duration = Duration::from_millis(50);
 
     enum Msg {
         Volume(f32, bool),
@@ -163,9 +169,12 @@ mod imp {
         let mut last_volume: Option<(i32, bool)> = None;
         let mut last_lang = lang().map(|l| l.0);
         let mut lang_at = Instant::now();
+        // Windows may show its flyout a moment after the change: hide it
+        // again on the ticks that follow.
+        let mut osd_until: Option<Instant> = None;
 
         while !stopped(stop) {
-            match rx.recv_timeout(TICK) {
+            match rx.recv_timeout(if osd_until.is_some() { OSD_TICK } else { TICK }) {
                 Ok(Msg::Volume(level, muted)) => {
                     // Keep only the newest of a burst (a held volume key).
                     let mut newest = (level, muted);
@@ -176,6 +185,8 @@ mod imp {
                             Msg::Rebind => rebind_too = true,
                         }
                     }
+                    crate::exp::osd::volume_changed();
+                    osd_until = Some(Instant::now() + OSD_AGAIN);
                     let key = ((newest.0 * 100.0).round() as i32, newest.1);
                     if last_volume != Some(key) && SHOW_VOLUME.load(Ordering::Relaxed) {
                         emit(app, Hud::Volume { level: newest.0, muted: newest.1 });
@@ -198,7 +209,19 @@ mod imp {
                 Err(RecvTimeoutError::Disconnected) => break,
             }
 
-            if lang_at.elapsed() >= LANG_EVERY {
+            if let Some(until) = osd_until {
+                if Instant::now() < until {
+                    crate::exp::osd::volume_changed();
+                } else {
+                    osd_until = None;
+                }
+            }
+
+            if !SHOW_LANG.load(Ordering::Relaxed) {
+                // Only hiding Windows' volume display: no language checks,
+                // and no stale reading when they start again.
+                last_lang = None;
+            } else if lang_at.elapsed() >= LANG_EVERY {
                 lang_at = Instant::now();
                 if let Some((code, locale)) = lang() {
                     if last_lang.as_deref() != Some(code.as_str()) {

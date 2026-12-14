@@ -201,6 +201,8 @@ pub struct Experimental {
     pub hud_volume: bool,
     pub hud_caps: bool,
     pub hud_lang: bool,
+    /// Hide Windows' own volume display (`exp::osd`).
+    pub hide_windows_volume: bool,
     /// Bluetooth devices and their batteries (`exp::bluetooth`).
     pub bluetooth: bool,
     /// The file shelf (`exp::shelf`).
@@ -215,6 +217,7 @@ impl Default for Experimental {
             hud_volume: true,
             hud_caps: true,
             hud_lang: true,
+            hide_windows_volume: false,
             bluetooth: false,
             shelf: false,
         }

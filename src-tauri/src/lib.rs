@@ -200,6 +200,7 @@ fn watch_session_end(app: &AppHandle) {
 
     unsafe extern "system" fn proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM, _id: usize, _data: usize) -> LRESULT {
         if msg == WM_ENDSESSION && w.0 != 0 {
+            exp::osd::shutdown();
             shell::shutdown();
         }
         DefSubclassProc(hwnd, msg, w, l)
@@ -971,6 +972,7 @@ pub fn run() {
         if let RunEvent::Exit = event {
             log::write("exiting");
             youtube::shutdown();
+            exp::osd::shutdown();
             shell::shutdown();
         }
     });

@@ -466,6 +466,8 @@ export function defaults() {
       hudPosition: "center",
       // Which screens show it: the main screen's dock, or every dock.
       hudScreens: "primary",
+      // Hide Windows' own volume display (src-tauri/src/exp/osd.rs).
+      hideWindowsVolume: false,
       bluetooth: false,
       shelf: false,
     },
