@@ -15,6 +15,7 @@ mod config;
 mod exp;
 mod fps;
 mod icons;
+mod locks;
 mod log;
 mod media;
 mod palette;
@@ -324,6 +325,7 @@ fn save_config(value: Value, app: AppHandle) -> Result<(), String> {
     youtube::apply_settings();
     apply_explorer_hooks();
     exp::apply(&app);
+    locks::apply(&app);
     Ok(())
 }
 
@@ -621,6 +623,12 @@ fn youtube_forget(id: String) -> Result<(), String> {
     youtube::forget(&id)
 }
 
+/// Caps Lock, Num Lock and Scroll Lock right now.
+#[tauri::command]
+fn lock_keys() -> locks::Locks {
+    locks::read()
+}
+
 /* ---------------- experimental features ---------------- */
 
 #[tauri::command]
@@ -915,6 +923,7 @@ pub fn run() {
             youtube_remove_tools,
             youtube_sign_in,
             youtube_forget,
+            lock_keys,
             privacy_state,
             bluetooth_state,
             bluetooth_watch,
@@ -945,6 +954,7 @@ pub fn run() {
             apply_hotkeys(handle);
             // Experimental features: only those switched on start anything.
             exp::apply(handle);
+            locks::apply(handle);
             // The launcher's window is made once the dock is up, so it
             // never slows the start down.
             let later = handle.clone();

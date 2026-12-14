@@ -5,7 +5,7 @@ import { call, inTauri } from "../../lib/tauri.js";
 import { icon } from "../../lib/icons.js";
 import { t } from "../../lib/i18n.js";
 import { escapeHtml, formatBytes, formatSpeed } from "../../lib/util.js";
-import { subscribeStats, getIcon } from "../data.js";
+import { subscribeStats, getIcon, locks as locksSource } from "../data.js";
 import { demo } from "../demo.js";
 
 const R = 9;
@@ -285,5 +285,44 @@ export const tray = {
       });
     });
     return {};
+  },
+};
+
+/* ---------- lock keys ---------- */
+
+const LOCK_KEYS = [
+  { key: "caps", name: "Caps Lock", cap: "A", text: "CAPS" },
+  { key: "num", name: "Num Lock", cap: "1", text: "NUM" },
+  { key: "scroll", name: "Scroll Lock", cap: "⇣", text: "SCRL" },
+];
+
+/** A lit key cap for each lock key that is on (and, if wanted, a dim one
+ * for each that is off). Hidden while there is nothing to show. */
+export const locks = {
+  render(el, item, ctx) {
+    const o = item.opts;
+    el.innerHTML = `<button class="locks is-${o.style}"></button>`;
+    const b = el.firstChild;
+    let shown = "";
+    const off = locksSource.subscribe((s) => {
+      const keys = LOCK_KEYS.filter((k) => o[k.key] && (s[k.key] || o.showOff));
+      const html = keys
+        .map((k) => `<span class="lk ${s[k.key] ? "is-on" : ""}" data-k="${k.key}">${o.style === "text" ? k.text : `<i>${k.cap}</i>`}</span>`)
+        .join("");
+      b._tip = LOCK_KEYS.filter((k) => o[k.key])
+        .map((k) => `${k.name}: ${s[k.key] ? t("on") : t("off")}`)
+        .join(" · ");
+      if (html === shown) return;
+      // A key that just went on gets a short pop.
+      const before = new Set([...b.querySelectorAll(".lk.is-on")].map((n) => n.dataset.k));
+      shown = html;
+      b.innerHTML = html;
+      b.querySelectorAll(".lk.is-on").forEach((n) => before.has(n.dataset.k) || n.classList.add("is-new"));
+      el.hidden = !keys.length;
+      ctx.layoutChanged();
+    });
+    b.addEventListener("pointerenter", () => ctx.showTip(b, b._tip));
+    b.addEventListener("pointerleave", () => ctx.hideTip());
+    return { destroy: off };
   },
 };

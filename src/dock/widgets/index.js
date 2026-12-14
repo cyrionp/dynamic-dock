@@ -4,7 +4,7 @@ import { apps, launcher } from "./apps.js";
 import * as buttons from "./buttons.js";
 import { clock, weather } from "./clock.js";
 import { media, volume } from "./media.js";
-import { stats, network, battery, recycle, power, tray } from "./system.js";
+import { stats, network, battery, recycle, power, tray, locks } from "./system.js";
 import { stopwatch, countdown, notesWidget, todo } from "./productivity.js";
 import { fps } from "./fps.js";
 import { youtubeWidget } from "./youtube.js";
@@ -39,6 +39,7 @@ export const WIDGETS = {
   stats,
   network,
   battery,
+  locks,
   recycle,
   power,
   fps,

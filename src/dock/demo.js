@@ -38,6 +38,7 @@ function preview(w) {
 
 export const demo = {
   preview,
+  locks: { caps: true, num: true, scroll: false },
   privacy: {
     microphone: [{ name: "Discord", path: "C:\\Program Files\\Discord.exe" }],
     camera: [{ name: "WindowsCamera", path: "" }],
