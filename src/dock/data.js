@@ -172,6 +172,20 @@ export function subscribeStats(fn, ms = 2000) {
   };
 }
 
+/* ---------- lock keys ---------- */
+
+// Caps Lock, Num Lock and Scroll Lock (Rust: locks.rs). Rust runs its
+// reader only while a Lock keys widget is on some bar (or the pill shows
+// lock keys), so this only listens.
+export const locks = source({
+  initial: { caps: false, num: false, scroll: false },
+  start(s) {
+    if (!inTauri) return s.set(demo.locks);
+    listen("locks://change", s, ({ caps, num, scroll }) => ({ caps, num, scroll }));
+    call("lock_keys").then((v) => v && s.set(v)).catch(() => {});
+  },
+});
+
 /* ---------- experimental features ---------- */
 
 // Microphone and camera in use (Rust: exp/privacy.rs).

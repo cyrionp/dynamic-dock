@@ -490,10 +490,15 @@ function hudAnchor() {
   return { left, right, width: right - left, top: topEdge, bottom, height: bottom - topEdge };
 }
 
-/** One pill, on the main screen's dock; it listens only while a switch
- * that uses it is on (Rust sends nothing otherwise anyway). */
+/** Whether this dock shows the pill: the main screen's always, the others
+ * when the user wants it on every screen. */
+const hudHere = () => isPrimaryDock || config.experimental.hudScreens === "all";
+
+/** The pill, made the first time this dock should show it; it listens
+ * only while a switch that uses it is on (Rust sends nothing otherwise
+ * anyway). */
 function startHud() {
-  if (!isPrimaryDock || !inTauri || hud) return;
+  if (!inTauri || hud || !hudHere()) return;
   hud = createHud({
     layer: document.getElementById("layer"),
     anchor: hudAnchor,
@@ -504,10 +509,13 @@ function startHud() {
     if (!config.experimental.hud) return;
     // The volume widget follows along without waiting for its next reading.
     if (h?.kind === "volume") volumeSource.set({ level: h.level, muted: h.muted });
-    hud.handle(h);
+    if (hudHere()) hud.handle(h);
+  });
+  on("locks://change", (l) => {
+    if (config.experimental.hud && config.experimental.hudCaps && hudHere()) hud.locks(l);
   });
   on("bluetooth://change", (c) => {
-    if (config.experimental.bluetooth) hud.bluetooth(c);
+    if (config.experimental.bluetooth && hudHere()) hud.bluetooth(c);
   });
 }
 
@@ -615,6 +623,20 @@ async function addPaletteButton() {
   config = await saveConfig(config);
 }
 
+/** Puts the Lock keys widget before the first bar's clock, once. It shows
+ * nothing while every lock key is off. */
+async function addLocksWidget() {
+  const all = config.bars.flatMap((b) => ZONES.flatMap((z) => b.items[z]));
+  if (!all.some((x) => x.type === "locks")) {
+    const first = config.bars[0].items;
+    const zone = ZONES.find((z) => first[z].some((x) => x.type === "clock")) ?? "right";
+    const i = first[zone].findIndex((x) => x.type === "clock");
+    first[zone].splice(i >= 0 ? i : first[zone].length, 0, makeItem("locks"));
+  }
+  config.locksAdded = true;
+  config = await saveConfig(config);
+}
+
 /** The launcher's hotkey is taken by another app: offer another one. */
 let offeredHotkey = false;
 function offerLauncherHotkey(status) {
@@ -650,6 +672,7 @@ async function boot() {
   config = await loadConfig();
   if (inTauri && isPrimaryDock && !config.pinsImported) await importTaskbarPins();
   if (isPrimaryDock && !config.paletteAdded) await addPaletteButton();
+  if (isPrimaryDock && !config.locksAdded) await addLocksWidget();
   applyConfig();
   rebuild();
   applyCat();
@@ -665,6 +688,7 @@ async function boot() {
     applyConfig();
     rebuild();
     applyCat();
+    startHud();
     updateHidden();
   });
 

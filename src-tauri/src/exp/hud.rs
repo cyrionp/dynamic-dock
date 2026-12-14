@@ -1,5 +1,5 @@
-//! Experimental: a short pill over the dock when the volume changes, Caps
-//! Lock goes on or off, or the keyboard language changes. This side only
+//! Experimental: a short pill over the dock when the volume changes or the
+//! keyboard language changes (lock keys come from `crate::locks`). This side only
 //! notices the changes and sends `hud://show`; the dock draws the pill
 //! (`src/dock/hud.js`).
 //!
@@ -8,7 +8,6 @@
 //!   device changes. Changes the dock makes itself carry
 //!   `volume::DOCK_CONTEXT` and are skipped, so its own volume widget
 //!   doesn't bring a second pill.
-//! - Caps Lock: no keyboard hook; `GetKeyState(VK_CAPITAL)` every 200 ms.
 //! - Language: the foreground window's keyboard layout every 500 ms.
 //!
 //! The worker only runs while the switch is on.
@@ -23,29 +22,24 @@ pub const EVENT: &str = "hud://show";
 pub enum Hud {
     #[serde(rename_all = "camelCase")]
     Volume { level: f32, muted: bool },
-    #[serde(rename_all = "camelCase")]
-    Caps { on: bool },
     /// `code`: "TR", "EN"…; `locale`: "tr-TR".
     #[serde(rename_all = "camelCase")]
     Lang { code: String, locale: String },
 }
 
-/// Which of the three are shown.
+/// Which of the two are shown.
 #[derive(Clone, Copy, Debug)]
 pub struct Show {
     pub volume: bool,
-    pub caps: bool,
     pub lang: bool,
 }
 
 static SHOW_VOLUME: AtomicBool = AtomicBool::new(true);
-static SHOW_CAPS: AtomicBool = AtomicBool::new(true);
 static SHOW_LANG: AtomicBool = AtomicBool::new(true);
 static WORKER: super::Worker = super::Worker::new();
 
 pub fn set_enabled(app: &tauri::AppHandle, on: bool, show: Show) {
     SHOW_VOLUME.store(show.volume, Ordering::Relaxed);
-    SHOW_CAPS.store(show.caps, Ordering::Relaxed);
     SHOW_LANG.store(show.lang, Ordering::Relaxed);
     let app = app.clone();
     WORKER.set(on, "exp-hud", move |stop| imp::run(&app, &stop));
@@ -65,7 +59,7 @@ mod imp {
 
 #[cfg(windows)]
 mod imp {
-    use super::{emit, Hud, SHOW_CAPS, SHOW_LANG, SHOW_VOLUME};
+    use super::{emit, Hud, SHOW_LANG, SHOW_VOLUME};
     use crate::exp::stopped;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
@@ -76,7 +70,7 @@ mod imp {
     use windows::Win32::Media::Audio::Endpoints::{IAudioEndpointVolume, IAudioEndpointVolumeCallback, IAudioEndpointVolumeCallback_Impl};
     use windows::Win32::Media::Audio::{eConsole, eRender, IMMDeviceEnumerator, MMDeviceEnumerator, AUDIO_VOLUME_NOTIFICATION_DATA};
     use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_ALL, COINIT_MULTITHREADED};
-    use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, GetKeyboardLayout, VK_CAPITAL};
+    use windows::Win32::UI::Input::KeyboardAndMouse::GetKeyboardLayout;
     use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
     use windows_core::implement;
 
@@ -130,10 +124,6 @@ mod imp {
         }
     }
 
-    fn caps() -> bool {
-        unsafe { GetKeyState(VK_CAPITAL.0 as i32) & 1 != 0 }
-    }
-
     /// The foreground window's keyboard language, as ("TR", "tr-TR").
     fn lang() -> Option<(String, String)> {
         unsafe {
@@ -171,7 +161,6 @@ mod imp {
         .ok();
 
         let mut last_volume: Option<(i32, bool)> = None;
-        let mut last_caps = caps();
         let mut last_lang = lang().map(|l| l.0);
         let mut lang_at = Instant::now();
 
@@ -207,14 +196,6 @@ mod imp {
                 }
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => break,
-            }
-
-            let now_caps = caps();
-            if now_caps != last_caps {
-                last_caps = now_caps;
-                if SHOW_CAPS.load(Ordering::Relaxed) {
-                    emit(app, Hud::Caps { on: now_caps });
-                }
             }
 
             if lang_at.elapsed() >= LANG_EVERY {

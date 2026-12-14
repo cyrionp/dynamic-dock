@@ -739,12 +739,13 @@ function experimentalPage() {
     </div>
     <h3>${t("Volume, Caps Lock and language pill")}</h3>
     <div class="card">
-      ${row(t("Show a pill over the dock"), toggle("experimental.hud"), t("For about a second and a half when the volume changes, Caps Lock goes on or off, or the keyboard language changes. Windows' own volume display still shows too; it can't be turned off."))}
+      ${row(t("Show a pill over the dock"), toggle("experimental.hud"), t("For a moment when the volume changes, Caps Lock, Num Lock or Scroll Lock goes on or off, or the keyboard language changes. Windows' own volume display still shows too; it can't be turned off."))}
       <div class="cat-opts${e.hud ? "" : " is-off"}">
         ${row(t("Volume"), toggle("experimental.hudVolume"))}
-        ${row(t("Caps Lock"), toggle("experimental.hudCaps"), t("Checked five times a second; the dock doesn't watch the keyboard."))}
+        ${row(t("Lock keys (Caps, Num, Scroll)"), toggle("experimental.hudCaps"), t("Checked five times a second; the dock doesn't watch the keyboard. For a lasting sign, add the Lock keys widget."))}
         ${row(t("Keyboard language"), toggle("experimental.hudLang"))}
         ${row(t("Where"), select("experimental.hudPosition", { center: "Over the middle of the dock", volume: "Over the Volume widget" }))}
+        ${row(t("On which screens"), select("experimental.hudScreens", { primary: "Main screen only", all: "Every screen with a dock" }), t("Which screens have a dock is set in General > Screens."))}
       </div>
     </div>
     <h3>${t("Bluetooth devices")}</h3>

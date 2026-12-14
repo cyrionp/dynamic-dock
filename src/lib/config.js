@@ -166,6 +166,20 @@ export const CATALOG = {
     blurb: "Charge, hidden on desktops",
     options: { percent: { type: "bool", label: "Show the percentage", default: true } },
   },
+  locks: {
+    label: "Lock keys",
+    icon: "capslock",
+    group: "system",
+    blurb: "A lit sign while Caps Lock or Num Lock is on",
+    single: true,
+    options: {
+      caps: { type: "bool", label: "Caps Lock", default: true },
+      num: { type: "bool", label: "Num Lock", default: true },
+      scroll: { type: "bool", label: "Scroll Lock", default: false },
+      showOff: { type: "bool", label: "Show the ones that are off, dimmed", default: false },
+      style: { type: "select", label: "Style", default: "caps", choices: { caps: "Key caps (A, 1)", text: "Words (CAPS, NUM)" } },
+    },
+  },
   fps: {
     label: "FPS counter",
     icon: "gauge",
@@ -258,7 +272,7 @@ function defaultBars() {
       items: {
         left: [makeItem("start"), makeItem("palette"), makeItem("search"), makeItem("taskview")],
         center: [makeItem("apps")],
-        right: [makeItem("tray"), makeItem("media", { width: 120 }), makeItem("volume"), makeItem("battery"), makeItem("clock"), makeItem("desktop")],
+        right: [makeItem("tray"), makeItem("media", { width: 120 }), makeItem("volume"), makeItem("battery"), makeItem("locks"), makeItem("clock"), makeItem("desktop")],
       },
     },
     {
@@ -291,6 +305,9 @@ export function defaults() {
     // The Dynamic Launcher button is put next to Start once, for docks set
     // up before it existed.
     paletteAdded: false,
+    // The Lock keys widget is put before the clock once, for docks set up
+    // before it existed.
+    locksAdded: false,
     shell: {
       monitors: "all",
       position: "bottom",
@@ -447,6 +464,8 @@ export function defaults() {
       // Where the pill appears: over the middle of the dock, or over the
       // Volume widget when there is one.
       hudPosition: "center",
+      // Which screens show it: the main screen's dock, or every dock.
+      hudScreens: "primary",
       bluetooth: false,
       shelf: false,
     },

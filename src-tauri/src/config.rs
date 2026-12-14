@@ -195,7 +195,8 @@ pub fn hotkeys() -> Hotkeys {
 pub struct Experimental {
     /// Microphone and camera in use (`exp::privacy`).
     pub privacy: bool,
-    /// Volume, Caps Lock and keyboard language pill (`exp::hud`).
+    /// Volume, lock keys and keyboard language pill (`exp::hud`; the lock
+    /// keys come from `crate::locks`).
     pub hud: bool,
     pub hud_volume: bool,
     pub hud_caps: bool,

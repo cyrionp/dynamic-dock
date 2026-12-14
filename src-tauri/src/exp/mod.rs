@@ -23,7 +23,7 @@ use crate::config;
 pub fn apply(app: &AppHandle) {
     let e = config::experimental();
     privacy::set_enabled(app, e.privacy);
-    hud::set_enabled(app, e.hud, hud::Show { volume: e.hud_volume, caps: e.hud_caps, lang: e.hud_lang });
+    hud::set_enabled(app, e.hud, hud::Show { volume: e.hud_volume, lang: e.hud_lang });
     bluetooth::set_enabled(app, e.bluetooth);
 }
 

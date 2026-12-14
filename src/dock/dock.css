@@ -2725,6 +2725,61 @@ body.is-demo {
   height: 14px;
 }
 
+/* ---------- lock keys ---------- */
+
+.locks {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  height: 100%;
+}
+
+.lk {
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 6px;
+  font-family: var(--num);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: color-mix(in srgb, var(--fg) 45%, transparent);
+  border: 1px solid color-mix(in srgb, var(--fg) 18%, transparent);
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--fg) 10%, transparent);
+  transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast);
+}
+
+.lk i {
+  font-style: normal;
+  font-size: 12px;
+}
+
+.lk.is-on {
+  color: var(--pop);
+  background: var(--accent);
+  border-color: transparent;
+  box-shadow:
+    inset 0 -2px 0 rgb(0 0 0 / 0.18),
+    0 0 10px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.lk.is-new {
+  animation: lk-pop var(--t-med) var(--spring);
+}
+
+@keyframes lk-pop {
+  from {
+    transform: scale(0.6);
+  }
+}
+
+:root[data-reduce="true"] .lk.is-new {
+  animation: none;
+}
+
 /* ---------- experimental: microphone and camera ---------- */
 
 .pv {
@@ -3009,23 +3064,27 @@ body.is-demo {
   position: absolute;
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-width: 96px;
-  padding: 7px 14px;
+  gap: 10px;
+  min-width: 120px;
+  padding: 9px 18px 9px 10px;
   border-radius: 999px;
   background: var(--pop);
   color: var(--fg);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+  box-shadow:
+    var(--shadow),
+    0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent),
+    0 8px 28px color-mix(in srgb, var(--accent) 30%, transparent);
+  font-size: 14px;
   white-space: nowrap;
   pointer-events: none;
   opacity: 0;
-  transform: translateY(8px) scale(0.92);
+  transform: translateY(14px) scale(0.86);
   transition: opacity var(--t-med) var(--ease), transform var(--t-med) var(--spring);
 }
 
 .hud.from-top {
-  transform: translateY(-8px) scale(0.92);
+  transform: translateY(-14px) scale(0.86);
 }
 
 .hud.is-on {
@@ -3033,19 +3092,68 @@ body.is-demo {
   transform: none;
 }
 
-.hud .ic {
+/* The icon sits in an accent disc, so it catches the eye. */
+.hud > .ic {
+  box-sizing: content-box;
   width: 18px;
   height: 18px;
+  padding: 6px;
   flex: none;
+  border-radius: 50%;
+  color: var(--pop);
+  background: var(--accent);
 }
 
 .hud b {
   font-family: var(--num);
-  font-weight: 600;
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
-.hud[data-kind="low"] .ic {
-  color: #ff7b72;
+.hud[data-kind="low"] > .ic {
+  background: #ff5f57;
+}
+
+/* Lock keys: the key's name, then a lit or dark ON/OFF. */
+.hud-lock-state {
+  margin-left: 2px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-family: var(--num);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  background: color-mix(in srgb, var(--fg) 12%, transparent);
+  color: color-mix(in srgb, var(--fg) 65%, transparent);
+}
+
+.hud[data-on="true"] .hud-lock-state {
+  background: var(--accent);
+  color: var(--pop);
+}
+
+.hud[data-on="false"] > .ic {
+  background: color-mix(in srgb, var(--fg) 22%, transparent);
+  color: var(--fg);
+}
+
+.hud.is-on.is-pulse {
+  animation: hud-pulse 0.9s var(--ease) 1;
+}
+
+@keyframes hud-pulse {
+  0% {
+    box-shadow:
+      var(--shadow),
+      0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent),
+      0 8px 28px color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+  100% {
+    box-shadow:
+      var(--shadow),
+      0 0 0 14px transparent,
+      0 8px 28px color-mix(in srgb, var(--accent) 30%, transparent);
+  }
 }
 
 .hud-track {
@@ -3067,4 +3175,5 @@ body.is-demo {
 :root[data-reduce="true"] .hud {
   transition: opacity var(--t-fast);
   transform: none;
+  animation: none;
 }
