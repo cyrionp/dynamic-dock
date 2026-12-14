@@ -8,6 +8,7 @@
 
 pub mod bluetooth;
 pub mod hud;
+pub mod osd;
 pub mod privacy;
 pub mod shelf;
 
@@ -23,7 +24,14 @@ use crate::config;
 pub fn apply(app: &AppHandle) {
     let e = config::experimental();
     privacy::set_enabled(app, e.privacy);
-    hud::set_enabled(app, e.hud, hud::Show { volume: e.hud_volume, lang: e.hud_lang });
+    osd::set_enabled(e.hide_windows_volume);
+    // The HUD worker also hears the volume changes that hiding Windows'
+    // volume display waits for, so it runs for either.
+    hud::set_enabled(
+        app,
+        e.hud || e.hide_windows_volume,
+        hud::Show { volume: e.hud && e.hud_volume, lang: e.hud && e.hud_lang },
+    );
     bluetooth::set_enabled(app, e.bluetooth);
 }
 

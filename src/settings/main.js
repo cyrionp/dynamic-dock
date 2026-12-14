@@ -739,7 +739,7 @@ function experimentalPage() {
     </div>
     <h3>${t("Volume, Caps Lock and language pill")}</h3>
     <div class="card">
-      ${row(t("Show a pill over the dock"), toggle("experimental.hud"), t("For a moment when the volume changes, Caps Lock, Num Lock or Scroll Lock goes on or off, or the keyboard language changes. Windows' own volume display still shows too; it can't be turned off."))}
+      ${row(t("Show a pill over the dock"), toggle("experimental.hud"), t("For a moment when the volume changes, Caps Lock, Num Lock or Scroll Lock goes on or off, or the keyboard language changes."))}
       <div class="cat-opts${e.hud ? "" : " is-off"}">
         ${row(t("Volume"), toggle("experimental.hudVolume"))}
         ${row(t("Lock keys (Caps, Num, Scroll)"), toggle("experimental.hudCaps"), t("Checked five times a second; the dock doesn't watch the keyboard. For a lasting sign, add the Lock keys widget."))}
@@ -747,6 +747,7 @@ function experimentalPage() {
         ${row(t("Where"), select("experimental.hudPosition", { center: "Over the middle of the dock", volume: "Over the Volume widget" }))}
         ${row(t("On which screens"), select("experimental.hudScreens", { primary: "Main screen only", all: "Every screen with a dock" }), t("Which screens have a dock is set in General > Screens."))}
       </div>
+      ${row(t("Hide Windows' own volume display"), toggle("experimental.hideWindowsVolume"), t("So only the dock's pill shows when you press the volume keys. Windows has no setting for this, so the dock moves Windows' display out of sight; it comes back when you turn this off or close the dock. It may stay visible the very first time after Windows starts, and brightness or media flyouts that share it may be hidden too."))}
     </div>
     <h3>${t("Bluetooth devices")}</h3>
     <div class="card">
