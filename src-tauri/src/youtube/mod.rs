@@ -55,11 +55,14 @@ pub struct Settings {
     pub resume: bool,
     /// Playback speed, 0.5–2.
     pub rate: f64,
+    /// When YouTube asks to confirm you're not a bot, sign in with:
+    /// "official" (the YouTube window's sign-in), "firefox", or "none".
+    pub cookies: String,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { enabled: false, engine: "light".into(), resume: true, rate: 1.0 }
+        Self { enabled: false, engine: "light".into(), resume: true, rate: 1.0, cookies: "official".into() }
     }
 }
 
@@ -70,6 +73,9 @@ fn settings() -> Settings {
     }
     if !(0.25..=3.0).contains(&s.rate) {
         s.rate = 1.0;
+    }
+    if !matches!(s.cookies.as_str(), "official" | "firefox" | "none") {
+        s.cookies = "official".into();
     }
     s
 }
@@ -137,7 +143,10 @@ pub struct State {
     pub tools: Tools,
     /// Looking the link up (yt-dlp) or opening the stream.
     pub loading: bool,
+    /// A short message for the user (translated by the dock)…
     pub error: String,
+    /// …and what yt-dlp or Windows said, to copy.
+    pub error_detail: String,
     pub track: Option<Meta>,
     pub timeline: Timeline,
     pub rate: f64,
@@ -535,6 +544,7 @@ impl Worker {
         self.retried = false;
         self.downloaded = false;
         self.state.error.clear();
+        self.state.error_detail.clear();
         self.state.ad = false;
         let known = self.state.recent.iter().find(|r| r.id == id).cloned();
         let start_ms = match &known {
@@ -581,15 +591,13 @@ impl Worker {
     fn resolve(&mut self, id: String, start_ms: u64, play: bool) {
         let tx = self.tx.clone();
         let generation = self.generation;
+        let app = self.app.clone();
+        let cookies = self.settings.cookies.clone();
         std::thread::Builder::new()
             .name("yt-dlp".into())
             .spawn(move || {
                 let url = format!("https://www.youtube.com/watch?v={id}");
-                let mut result = tools::resolve(&url);
-                if result.is_err() && tools::update(true) {
-                    // YouTube changed something and yt-dlp had a fix ready.
-                    result = tools::resolve(&url);
-                }
+                let result = ladder(&app, &tx, &cookies, |a| tools::resolve(&url, a));
                 let failed = result.is_err();
                 let _ = tx.send(Msg::Resolved { generation, result, start_ms, play });
                 if !failed {
@@ -608,10 +616,12 @@ impl Worker {
         let generation = self.generation;
         let start_ms = self.state.timeline.position_ms;
         let meta = self.state.track.clone().unwrap_or_default();
+        let app = self.app.clone();
+        let cookies = self.settings.cookies.clone();
         std::thread::Builder::new()
             .name("yt-dlp".into())
             .spawn(move || {
-                let result = tools::download_audio(&id).map(|path| tools::Resolved {
+                let result = ladder(&app, &tx, &cookies, |a| tools::download_audio(&id, a)).map(|path| tools::Resolved {
                     id: meta.id,
                     title: meta.title,
                     channel: meta.channel,
@@ -732,7 +742,23 @@ impl Worker {
     fn fail(&mut self, error: String) {
         crate::log::write(&format!("youtube: {error}"));
         self.state.loading = false;
-        self.state.error = error;
+        // A plain sentence for the known cases, yt-dlp's words to copy.
+        let (short, detail) = if tools::is_bot_check(&error) {
+            let hint = match self.settings.cookies.as_str() {
+                "official" => "YouTube asked to confirm you're not a bot. Sign in once in Settings → YouTube audio, then try again.",
+                "firefox" => "YouTube asked to confirm you're not a bot. Sign in to YouTube in Firefox, then try again.",
+                _ => "YouTube asked to confirm you're not a bot. Let the dock use your YouTube sign-in in Settings → YouTube audio, or switch to the official engine.",
+            };
+            (hint.to_string(), error)
+        } else if error.contains("Failed to decrypt") || error.contains("could not find firefox cookies") {
+            ("Your browser's YouTube sign-in couldn't be read.".to_string(), error)
+        } else if error.len() > 160 {
+            ("YouTube couldn't play this link.".to_string(), error)
+        } else {
+            (error, String::new())
+        };
+        self.state.error = short;
+        self.state.error_detail = detail;
         self.publish();
     }
 
@@ -966,6 +992,48 @@ impl Worker {
         }
         let _ = self.app.emit(TIMELINE_EVENT, &self.state.timeline);
     }
+}
+
+/// Runs `f` (yt-dlp) and, while YouTube answers with its bot check, again:
+/// after updating yt-dlp, with other player clients over IPv4, and last
+/// with a sign-in if the user allows it. Cookies are only used when the
+/// check comes up, and their file is deleted right after.
+fn ladder<T>(app: &AppHandle, tx: &Sender<Msg>, cookies: &str, f: impl Fn(&tools::Attempt) -> Result<T, String>) -> Result<T, String> {
+    let bot = |r: &Result<T, String>| r.as_ref().err().is_some_and(|e| tools::is_bot_check(e));
+    let plain = tools::Attempt::default();
+    let mut result = f(&plain);
+    if result.is_err() && tools::update(true) {
+        // YouTube changed something and yt-dlp had a fix ready.
+        result = f(&plain);
+    }
+    let others = tools::Attempt { other_clients: true, ..Default::default() };
+    if bot(&result) {
+        crate::log::write("youtube: bot check; trying other player clients");
+        result = f(&others);
+    }
+    if !bot(&result) {
+        return result;
+    }
+    match cookies {
+        "official" => {
+            let Some(file) = tools::dir().map(|d| d.join("cookies.txt")) else { return result };
+            match web::export_cookies(app, tx, &file) {
+                Ok(()) => {
+                    crate::log::write("youtube: bot check; using the YouTube window's sign-in");
+                    result = f(&tools::Attempt { cookies: Some(file.clone()), ..Default::default() });
+                    let _ = std::fs::remove_file(&file);
+                }
+                // Not signed in: keep YouTube's own message.
+                Err(e) => crate::log::write(&format!("youtube: no sign-in to use: {e}")),
+            }
+        }
+        "firefox" => {
+            crate::log::write("youtube: bot check; using Firefox's sign-in");
+            result = f(&tools::Attempt { browser: Some("firefox".into()), ..Default::default() });
+        }
+        _ => {}
+    }
+    result
 }
 
 fn thumb(id: &str) -> String {

@@ -192,7 +192,9 @@ function openPanel(anchor, ctx, opts) {
           <button class="btn-primary" type="submit">${icon("play")}</button></form>
           ${
             y.error
-              ? `<div class="yt-error"><p class="hint is-error">${escapeHtml(t(y.error))}</p></div>`
+              ? `<div class="yt-error"><p class="hint is-error">${escapeHtml(t(y.error))}</p>${
+                  y.errorDetail ? `<p class="hint yt-detail">${escapeHtml(y.errorDetail)}</p>` : ""
+                }</div>`
               : ""
           }
           ${toolsHtml()}
@@ -222,6 +224,7 @@ function openPanel(anchor, ctx, opts) {
           y.enabled,
           y.engine,
           y.error,
+          y.errorDetail,
           y.loading,
           y.ad,
           y.rate,

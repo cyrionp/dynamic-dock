@@ -1769,6 +1769,11 @@ body.is-demo {
   cursor: text;
 }
 
+.yt-error .yt-detail {
+  font: 10.5px var(--num);
+  opacity: 0.8;
+}
+
 .yt-engine {
   color: var(--muted);
   font-weight: 400;

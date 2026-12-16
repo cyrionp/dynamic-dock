@@ -216,6 +216,44 @@ fn ytdlp_command(exe: &Path) -> Command {
     cmd
 }
 
+/* ---------------- YouTube's bot check ---------------- */
+
+/// YouTube sometimes asks requests without a sign-in to "confirm you're
+/// not a bot", even from home connections. The worker climbs a ladder:
+/// plain, after a yt-dlp update, other player clients over IPv4, and last
+/// (when the user allows it) with a signed-in session's cookies.
+#[derive(Clone, Debug, Default)]
+pub struct Attempt {
+    /// Ask with other player clients, over IPv4.
+    pub other_clients: bool,
+    /// A cookies.txt file (Netscape format).
+    pub cookies: Option<PathBuf>,
+    /// A browser yt-dlp reads cookies from itself ("firefox").
+    pub browser: Option<String>,
+}
+
+impl Attempt {
+    fn apply(&self, cmd: &mut Command) {
+        if self.other_clients {
+            // Clients YouTube challenges less often; IPv6 ranges are
+            // judged as a whole and get flagged more.
+            cmd.args(["--extractor-args", "youtube:player_client=tv,web_safari,mweb", "--force-ipv4"]);
+        }
+        if let Some(f) = &self.cookies {
+            cmd.arg("--cookies").arg(f);
+        }
+        if let Some(b) = &self.browser {
+            cmd.args(["--cookies-from-browser", b]);
+        }
+    }
+}
+
+/// yt-dlp's error for YouTube's bot check.
+pub fn is_bot_check(error: &str) -> bool {
+    let e = error.to_ascii_lowercase();
+    e.contains("confirm you") && e.contains("bot")
+}
+
 /* ---------------- resolving a link ---------------- */
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -262,9 +300,10 @@ struct InfoChapter {
 
 /// Asks yt-dlp for the best audio-only stream of `url`. AAC (m4a) first:
 /// Windows plays it without any extra codec; Opus/WebM is the fallback.
-pub fn resolve(url: &str) -> Result<Resolved, String> {
+pub fn resolve(url: &str, attempt: &Attempt) -> Result<Resolved, String> {
     let exe = ytdlp().filter(|p| p.is_file()).ok_or("yt-dlp isn't installed")?;
     let mut cmd = ytdlp_command(&exe);
+    attempt.apply(&mut cmd);
     cmd.args([
         "-J",
         "--no-playlist",
@@ -280,7 +319,7 @@ pub fn resolve(url: &str) -> Result<Resolved, String> {
     let child = cmd.spawn().map_err(|e| format!("yt-dlp: {e}"))?;
     let out = wait_with_timeout(child, RESOLVE_TIMEOUT)?;
     if !out.status.success() && adapt_to(&out.stderr) {
-        return resolve(url);
+        return resolve(url, attempt);
     }
     if !out.status.success() {
         let err = String::from_utf8_lossy(&out.stderr);
@@ -309,12 +348,13 @@ pub fn resolve(url: &str) -> Result<Resolved, String> {
 /// The last resort when Windows' player can't stream a video: yt-dlp
 /// downloads the sound into a cache folder (only one file is kept) and it
 /// plays from there.
-pub fn download_audio(id: &str) -> Result<PathBuf, String> {
+pub fn download_audio(id: &str, attempt: &Attempt) -> Result<PathBuf, String> {
     let exe = ytdlp().filter(|p| p.is_file()).ok_or("yt-dlp isn't installed")?;
     let dir = cache_dir().ok_or("No LOCALAPPDATA folder")?;
     clear_cache();
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let mut cmd = ytdlp_command(&exe);
+    attempt.apply(&mut cmd);
     cmd.args(["--no-playlist", "--no-warnings", "--no-progress", "--no-part", "-f", "bestaudio[ext=m4a]/bestaudio[acodec^=mp4a]/bestaudio", "-P"])
         .arg(&dir)
         .args(["-o", "%(id)s.%(ext)s", "-O", "after_move:filepath", "--no-simulate", "--"])
@@ -324,7 +364,7 @@ pub fn download_audio(id: &str) -> Result<PathBuf, String> {
     let child = cmd.spawn().map_err(|e| format!("yt-dlp: {e}"))?;
     let out = wait_with_timeout(child, Duration::from_secs(15 * 60))?;
     if !out.status.success() && adapt_to(&out.stderr) {
-        return download_audio(id);
+        return download_audio(id, attempt);
     }
     let path = String::from_utf8_lossy(&out.stdout).lines().map(str::trim).rfind(|l| !l.is_empty()).map(PathBuf::from);
     match path {
@@ -468,6 +508,13 @@ fn download(url: &str, path: &Path, sha256: &str, progress: &dyn Fn(u8)) -> Resu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn spots_the_bot_check() {
+        assert!(is_bot_check("[youtube] YS3z9gSDwmc: Sign in to confirm you're not a bot. Use --cookies-from-browser or --cookies for the authentication."));
+        assert!(is_bot_check("Sign in to confirm you’re not a bot"));
+        assert!(!is_bot_check("[youtube] x: Video unavailable"));
+    }
 
     #[test]
     fn spots_https_scanning_errors() {
