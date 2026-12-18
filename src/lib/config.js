@@ -452,6 +452,9 @@ export function defaults() {
       engine: "light",
       resume: true,
       rate: 1,
+      // YouTube's bot check: sign in with "official" (the YouTube window),
+      // "firefox" or "none"; only used when the check comes up.
+      cookies: "official",
     },
     // Experimental features (src-tauri/src/exp), each off until turned on
     // in Settings > Experimental. While off, none of them runs anything.

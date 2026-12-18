@@ -580,8 +580,54 @@ fn youtube_state() -> youtube::State {
 }
 
 #[tauri::command]
-fn youtube_play(url: String) -> Result<(), String> {
+async fn youtube_play(url: String, app: AppHandle) -> Result<(), String> {
+    // A playlist link: its first video now, the rest next in the queue.
+    if youtube::playlist_url(&url).is_some() {
+        return tauri::async_runtime::spawn_blocking(move || youtube::play_link(&app, &url)).await.map_err(|e| e.to_string())?;
+    }
     youtube::play(&url)
+}
+
+/// A video from search results, the queue or the recent list.
+#[tauri::command]
+fn youtube_play_video(video: youtube::tools::Video) -> Result<(), String> {
+    youtube::play_video(video)
+}
+
+#[tauri::command]
+fn youtube_enqueue(videos: Vec<youtube::tools::Video>, next: Option<bool>) -> Result<(), String> {
+    youtube::enqueue(videos, next.unwrap_or(false))
+}
+
+/// A pasted link (a video or a whole playlist) into the queue.
+#[tauri::command]
+async fn youtube_enqueue_link(url: String, next: Option<bool>, app: AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || youtube::enqueue_link(&app, &url, next.unwrap_or(false)))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn youtube_dequeue(id: String) -> Result<(), String> {
+    youtube::dequeue(&id)
+}
+
+#[tauri::command]
+fn youtube_queue_move(id: String, to: usize) -> Result<(), String> {
+    youtube::move_in_queue(&id, to)
+}
+
+#[tauri::command]
+fn youtube_queue_clear() -> Result<(), String> {
+    youtube::clear_queue()
+}
+
+/// Searches YouTube (yt-dlp reads the results page; no API key).
+#[tauri::command]
+async fn youtube_search(query: String, app: AppHandle) -> Result<Vec<youtube::tools::Video>, String> {
+    tauri::async_runtime::spawn_blocking(move || youtube::search(&app, &query))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -924,6 +970,13 @@ pub fn run() {
             youtube_remove_tools,
             youtube_sign_in,
             youtube_forget,
+            youtube_play_video,
+            youtube_enqueue,
+            youtube_enqueue_link,
+            youtube_dequeue,
+            youtube_queue_move,
+            youtube_queue_clear,
+            youtube_search,
             lock_keys,
             privacy_state,
             bluetooth_state,

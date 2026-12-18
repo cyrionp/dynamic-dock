@@ -714,6 +714,21 @@ function youtubePage() {
         <button class="ghost" data-yt-install ${tl.busy || !inTauri ? "disabled" : ""}>${icon("download")} ${tl.installed ? t("Check again") : t("Download now")}</button>
         <button class="ghost is-danger" data-yt-remove ${!tl.installed || tl.busy ? "disabled" : ""}>${icon("trash")} ${t("Remove them")}</button>
       </div>
+    </div>
+    <h3>${t("When YouTube asks if you're a bot")}</h3>
+    <div class="card">
+      ${row(
+        t("Sign in with"),
+        select("youtube.cookies", { official: "My sign-in in the dock (recommended)", firefox: "Firefox", none: "Nothing" }),
+        t("Usually no sign-in is needed. When YouTube asks to confirm you're not a bot, the dock first tries again without one; only if that fails it uses this sign-in, for that one link.")
+      )}
+      ${
+        config.youtube.cookies === "official"
+          ? `${row(t("Sign in to YouTube"), `<button class="ghost" data-yt-signin ${inTauri ? "" : "disabled"}>${t("Sign in")}</button>`, t("Opens Google's sign-in page in a window of its own. Close it when you're done; the sign-in is kept for the YouTube window only."))}`
+          : config.youtube.cookies === "firefox"
+            ? `<p class="row-hint">${t("Firefox must be signed in to YouTube. Chrome and Edge keep their sign-ins locked, so they can't be used.")}</p>`
+            : ""
+      }
     </div>`
         : `<h3>${t("Your YouTube account")}</h3>
     <div class="card">

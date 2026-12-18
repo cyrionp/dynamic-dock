@@ -204,6 +204,53 @@ pub fn poll(app: &AppHandle, tx: &Sender<Msg>) {
     });
 }
 
+/// Writes the YouTube sign-in of this window's profile (made by "Sign in"
+/// in Settings) as a cookies.txt file for yt-dlp, when YouTube's bot check
+/// asks for one. The window is made hidden on a blank page just for this
+/// when it doesn't exist. Only youtube.com and google.com cookies are
+/// written, and the caller deletes the file right after use.
+pub fn export_cookies(app: &AppHandle, tx: &Sender<Msg>, path: &std::path::Path) -> Result<(), String> {
+    let made = if exists(app) {
+        false
+    } else {
+        build(app, "about:blank", false, tx)?;
+        true
+    };
+    let cookies = app.get_webview_window(LABEL).ok_or("The YouTube window isn't there")?.cookies();
+    if made {
+        close(app);
+    }
+    let cookies = cookies.map_err(|e| e.to_string())?;
+    let wanted = |d: &str| {
+        let d = d.trim_start_matches('.').to_ascii_lowercase();
+        d == "youtube.com" || d.ends_with(".youtube.com") || d == "google.com" || d.ends_with(".google.com")
+    };
+    let mut lines = vec!["# Netscape HTTP Cookie File".to_string()];
+    let mut signed_in = false;
+    for c in &cookies {
+        let Some(domain) = c.domain().filter(|d| wanted(d)) else { continue };
+        if matches!(c.name(), "SID" | "__Secure-3PSID" | "LOGIN_INFO") {
+            signed_in = true;
+        }
+        let expires = c.expires_datetime().map(|t| t.unix_timestamp().max(0)).unwrap_or(0);
+        lines.push(format!(
+            "{}{}\t{}\t{}\t{}\t{}\t{}\t{}",
+            if c.http_only().unwrap_or(false) { "#HttpOnly_" } else { "" },
+            domain,
+            if domain.starts_with('.') { "TRUE" } else { "FALSE" },
+            c.path().unwrap_or("/"),
+            if c.secure().unwrap_or(false) { "TRUE" } else { "FALSE" },
+            expires,
+            c.name(),
+            c.value()
+        ));
+    }
+    if !signed_in {
+        return Err("Not signed in to YouTube".into());
+    }
+    std::fs::write(path, lines.join("\n") + "\n").map_err(|e| e.to_string())
+}
+
 /// Frees the page and its browser process.
 pub fn close(app: &AppHandle) {
     if let Some(w) = app.get_webview_window(LABEL) {
