@@ -35,6 +35,7 @@ mod fallback {
         pub fn snapshot(&self) -> Snapshot {
             Snapshot::default()
         }
+        pub fn set_next(&self, _on: bool) {}
         pub fn stop(&mut self) {}
     }
 }
@@ -46,7 +47,7 @@ mod imp {
     use windows::Foundation::{TimeSpan, TypedEventHandler, Uri};
     use windows::Media::Core::MediaSource;
     use windows::Media::MediaPlaybackType;
-    use windows::Media::Playback::{IMediaPlaybackSource, MediaPlaybackItem, MediaPlaybackState, MediaPlayer, MediaPlayerAudioCategory};
+    use windows::Media::Playback::{IMediaPlaybackSource, MediaCommandEnablingRule, MediaPlaybackItem, MediaPlaybackState, MediaPlayer, MediaPlayerAudioCategory};
     use windows::Storage::StorageFile;
     use windows::Storage::Streams::RandomAccessStreamReference;
 
@@ -101,6 +102,20 @@ mod imp {
                     Ok(())
                 }))
                 .map_err(|e| e.message())?;
+            // The media keys' "next" plays what is queued.
+            if let Ok(cm) = player.CommandManager() {
+                let next_tx = tx.clone();
+                let _ = cm.NextReceived(&TypedEventHandler::new(move |_, args: windows::core::Ref<windows::Media::Playback::MediaPlaybackCommandManagerNextReceivedEventArgs>| {
+                    if let Some(a) = args.as_ref() {
+                        let _ = a.SetHandled(true);
+                    }
+                    let _ = next_tx.send(Msg::Control("next".into()));
+                    Ok(())
+                }));
+                if let Ok(b) = cm.NextBehavior() {
+                    let _ = b.SetEnablingRule(MediaCommandEnablingRule::Never);
+                }
+            }
             let changed = ev(EngineEvent::Changed);
             player
                 .PlaybackSession()
@@ -190,6 +205,13 @@ mod imp {
                 buffering: state == MediaPlaybackState::Buffering || state == MediaPlaybackState::Opening,
                 position_ms: ms(s.Position()),
                 duration_ms: ms(s.NaturalDuration()),
+            }
+        }
+
+        /// Turns the media keys' "next" on while something is queued.
+        pub fn set_next(&self, on: bool) {
+            if let Ok(b) = self.player.CommandManager().and_then(|cm| cm.NextBehavior()) {
+                let _ = b.SetEnablingRule(if on { MediaCommandEnablingRule::Always } else { MediaCommandEnablingRule::Never });
             }
         }
 

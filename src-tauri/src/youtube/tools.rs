@@ -345,6 +345,87 @@ pub fn resolve(url: &str, attempt: &Attempt) -> Result<Resolved, String> {
     })
 }
 
+/* ---------------- searching and playlists ---------------- */
+
+/// A video in search results or a playlist.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Video {
+    pub id: String,
+    pub title: String,
+    pub channel: String,
+    pub thumbnail: String,
+    pub duration_ms: u64,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct FlatList {
+    entries: Vec<FlatEntry>,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct FlatEntry {
+    id: String,
+    title: Option<String>,
+    channel: Option<String>,
+    uploader: Option<String>,
+    duration: Option<f64>,
+    live_status: Option<String>,
+}
+
+/// Lists without opening each video (`--flat-playlist`): a search
+/// (`ytsearchN:words`) or a playlist link. Live streams and private or
+/// deleted entries are left out.
+fn flat(target: &str, limit: usize, attempt: &Attempt) -> Result<Vec<Video>, String> {
+    let exe = ytdlp().filter(|p| p.is_file()).ok_or("yt-dlp isn't installed")?;
+    let mut cmd = ytdlp_command(&exe);
+    attempt.apply(&mut cmd);
+    cmd.args(["-J", "--flat-playlist", "--no-warnings", "--playlist-end"])
+        .arg(limit.to_string())
+        .arg("--")
+        .arg(target)
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
+    let child = cmd.spawn().map_err(|e| format!("yt-dlp: {e}"))?;
+    let out = wait_with_timeout(child, RESOLVE_TIMEOUT)?;
+    if !out.status.success() && adapt_to(&out.stderr) {
+        return flat(target, limit, attempt);
+    }
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr);
+        let line = err.lines().rev().find(|l| l.contains("ERROR")).unwrap_or(err.lines().last().unwrap_or("")).trim();
+        return Err(line.trim_start_matches("ERROR:").trim().chars().take(2000).collect());
+    }
+    let list: FlatList = serde_json::from_slice(&out.stdout).map_err(|e| format!("yt-dlp's answer: {e}"))?;
+    Ok(list
+        .entries
+        .into_iter()
+        .filter(|e| e.id.len() == 11 && e.live_status.as_deref() != Some("is_live"))
+        .filter(|e| !matches!(e.title.as_deref(), Some("[Private video]" | "[Deleted video]")))
+        .map(|e| Video {
+            thumbnail: format!("https://i.ytimg.com/vi/{}/mqdefault.jpg", e.id),
+            title: e.title.unwrap_or_default(),
+            channel: e.channel.or(e.uploader).unwrap_or_default(),
+            duration_ms: e.duration.map(|d| (d * 1000.0) as u64).unwrap_or(0),
+            id: e.id,
+        })
+        .collect())
+}
+
+/// Searches YouTube: no API key, yt-dlp reads the results page.
+pub fn search(words: &str, attempt: &Attempt) -> Result<Vec<Video>, String> {
+    // Words starting with "-" would read as options; the `--` keeps them
+    // apart anyway, and the prefix makes it a search.
+    flat(&format!("ytsearch15:{}", words.trim()), 15, attempt)
+}
+
+/// The videos of a playlist link, at most 200.
+pub fn playlist(url: &str, attempt: &Attempt) -> Result<Vec<Video>, String> {
+    flat(url, 200, attempt)
+}
+
 /// The last resort when Windows' player can't stream a video: yt-dlp
 /// downloads the sound into a cache folder (only one file is kept) and it
 /// plays from there.

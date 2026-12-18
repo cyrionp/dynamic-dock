@@ -1883,6 +1883,43 @@ body.is-demo {
   opacity: 1;
 }
 
+.yt-sub {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.yt-sub .link {
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.yt-searching {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.yt-searching .yt-spin {
+  position: relative;
+  inset: auto;
+  width: 12px;
+  height: 12px;
+  border-color: var(--accent);
+  border-top-color: transparent;
+}
+
+.yt-pop .yt-add .ic {
+  width: 16px;
+  height: 16px;
+}
+
+.yt-recent .icon-btn:disabled {
+  opacity: 1;
+  color: var(--accent);
+}
+
 .yt-chapter {
   display: flex;
   gap: 10px;

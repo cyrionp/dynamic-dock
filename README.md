@@ -59,7 +59,10 @@ JavaScript and CSS, so the whole app stays small and light on RAM and CPU.
   browser tab: copy a YouTube link and click the YouTube audio widget, paste
   it in its panel, or paste it in the launcher. Play/pause, skip back and
   forward (5–30 s), seek, speed (0.75–2×), chapters, and a list of what you
-  listened to lately; every video continues where it stopped. The media keys
+  listened to lately; every video continues where it stopped. Type words in
+  the panel to search YouTube (through yt-dlp, no API key), and put videos,
+  search results or a whole playlist link in a queue that plays back to
+  back (the "next" media key skips to the next one). The media keys
   and Windows' media flyout work too. Off until you turn it on in
   **Settings → YouTube audio**, which has two engines:
   - **Light** (default): [yt-dlp](https://github.com/yt-dlp/yt-dlp) finds

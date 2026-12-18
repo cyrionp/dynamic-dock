@@ -94,6 +94,10 @@ export const demo = {
     rate: 1,
     ad: false,
     signedIn: null,
+    queue: [
+      { id: "demo0000003", title: "Interview: building things slowly", channel: "Another Show", thumbnail: "", durationMs: 4200000 },
+      { id: "demo0000004", title: "Late night set, live", channel: "A Comedian", thumbnail: "", durationMs: 2700000 },
+    ],
     recent: [
       { id: "demo0000001", title: "A long talk about small habits", channel: "Some Podcast", thumbnail: "", durationMs: 5400000, positionMs: 1260000, at: 0 },
       { id: "demo0000002", title: "Stand-up special, full show", channel: "A Comedian", thumbnail: "", durationMs: 3600000, positionMs: 600000, at: 0 },
