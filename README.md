@@ -138,6 +138,9 @@ JavaScript and CSS, so the whole app stays small and light on RAM and CPU.
 - **Updates.** The app checks the GitHub releases a few seconds after it starts
   and offers **Install** / **Later** right on the dock. **Settings → Updates**
   checks by hand and can turn the automatic check off.
+- **Search in Settings.** `Ctrl+F` finds any setting, theme or widget by its
+  name, description or choices and opens its place. English names also work
+  in the Turkish interface.
 - **English and Turkish** interface; export, import and reset of all settings.
 - **Experimental** (each off until turned on in **Settings → Experimental**;
   while off, nothing of it runs). None of them reads or changes the
