@@ -55,6 +55,12 @@ JavaScript and CSS, so the whole app stays small and light on RAM and CPU.
   player, YouTube audio, volume with output device switcher, CPU/RAM/disk stats, network,
   battery, recycle bin, power menu, stopwatch, countdown timers, notes, to-do,
   dock settings, bar switcher, separator and spacer.
+- **Live Island.** A black capsule on the dock that changes shape with what's
+  going on: the song or YouTube audio that plays, a running timer or
+  stopwatch, or two of them at once. Click it and it grows to show the
+  buttons, middle-click pauses the music and the wheel changes the volume.
+  Off until you turn it on in **Settings → Live Island**; it is a widget, so
+  it can go on any bar, and turning it off leaves the dock as it was.
 - **YouTube audio.** Podcasts, talks and stand-up as sound only, with no
   browser tab: copy a YouTube link and click the YouTube audio widget, paste
   it in its panel, or paste it in the launcher. Play/pause, skip back and

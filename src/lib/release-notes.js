@@ -12,6 +12,12 @@
 
 export const NOTES = [
   {
+    id: "live-island",
+    icon: "island",
+    title: "Live Island",
+    text: "A black capsule on the dock that changes shape with your music, YouTube audio, timers and stopwatches. Click it for the buttons. Turn it on in Settings → Live Island.",
+  },
+  {
     id: "whats-new",
     icon: "sparkle",
     title: "What's new, after every update",

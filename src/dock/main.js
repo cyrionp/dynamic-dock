@@ -88,6 +88,8 @@ function itemContext(item) {
   return {
     motion: config.motion,
     experimental: config.experimental,
+    island: config.island,
+    style: config.look.style,
     bars: config.bars,
     hotkeys: config.hotkeys,
     barIndex,
@@ -707,6 +709,7 @@ async function boot() {
     env = next;
     if (lookChanged) applyLook(root, config.look, env);
     effects.setState({ fullscreen: Boolean(env.fullscreen) });
+    dock.classList.toggle("is-fullscreen", Boolean(env.fullscreen));
     updateHidden();
   });
 

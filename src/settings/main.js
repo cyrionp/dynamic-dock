@@ -17,6 +17,8 @@ import {
   hasApps,
   newUid,
   itemAllowed,
+  hasIsland,
+  placeIsland,
 } from "../lib/config.js";
 import { THEMES, themeColors } from "../lib/themes.js";
 import { FX_PRESETS, EFFECTS_OFF, presetEffects, matchesPreset } from "../lib/effects.js";
@@ -98,6 +100,7 @@ const SECTIONS = [
   ["effects", "wand", "Live effects"],
   ["cat", "cat", "Cat"],
   ["bars", "layers", "Bars & widgets"],
+  ["island", "island", "Live Island"],
   ["launcher", "search", "Launcher"],
   ["youtube", "youtube", "YouTube audio"],
   ["hotkeys", "keyboard", "Shortcuts"],
@@ -492,7 +495,7 @@ function itemRow(item, zone, index, bar) {
       <div class="item-head">
         <span class="item-drag">${icon("drag")}</span>
         <span class="item-ic">${icon(meta.icon)}</span>
-        <span class="item-name">${escapeHtml(t(meta.label))}${item.type === "apps" && item.opts.pinned.length ? ` <em>${t("{n} pinned", { n: item.opts.pinned.length })}</em>` : ""}${itemAllowed(config, item.type) ? "" : ` <em>${t("Experimental, turned off")}</em>`}</span>
+        <span class="item-name">${escapeHtml(t(meta.label))}${item.type === "apps" && item.opts.pinned.length ? ` <em>${t("{n} pinned", { n: item.opts.pinned.length })}</em>` : ""}${itemAllowed(config, item.type) ? "" : ` <em>${CATALOG[item.type].experimental ? t("Experimental, turned off") : t("Turned off")}</em>`}</span>
         <span class="item-btns">
           <button class="icon-btn" data-move="-1" ${index === 0 ? "disabled" : ""} title="${t("Move left")}">${icon("left")}</button>
           <button class="icon-btn" data-move="1" ${index === list.length - 1 ? "disabled" : ""} title="${t("Move right")}">${icon("right")}</button>
@@ -743,6 +746,34 @@ function youtubePage() {
     </div>`;
 }
 
+function islandPage() {
+  const i = config.island;
+  return `<h2>${t("Live Island")}</h2>
+    <p class="lead">${t("A small black capsule on the dock that changes shape with what's going on. Click it and it grows to show its buttons.")}</p>
+    <div class="card">
+      ${row(t("Use Live Island"), toggle("island.enabled"), t("While it is off the dock stays exactly as it is and nothing of it runs."))}
+      ${
+        i.enabled && !hasIsland(config)
+          ? row(t("It isn't on any bar"), `<button class="ghost" data-place-island>${icon("plus")} ${t("Put it on the dock")}</button>`)
+          : row(t("Place"), `<button class="ghost" data-section="bars">${icon("layers")} ${t("Bars & widgets")}</button>`, t("It's a widget: move it to any bar and part. At the start of the right part it grows without moving your icons."))
+      }
+    </div>
+    <div class="cat-opts${i.enabled ? "" : " is-off"}">
+    <h3>${t("What it shows")}</h3>
+    <div class="card">
+      ${row(t("Music and YouTube audio"), toggle("island.media"))}
+      ${row(t("Timers"), toggle("island.timer"))}
+      ${row(t("Stopwatches"), toggle("island.stopwatch"))}
+      ${row(t("Hide widgets that show the same thing"), toggle("island.hideDuplicates"), t("While the island shows a song, Now playing and YouTube audio on the same bar step aside. They come back by themselves."))}
+    </div>
+    <h3>${t("Looks")}</h3>
+    <div class="card">
+      ${row(t("With nothing going on"), select("island.idle", { dot: "A small dot", hide: "Hidden" }))}
+      ${row(t("Coloured glow"), toggle("island.glow"))}
+    </div>
+    </div>`;
+}
+
 function experimentalPage() {
   const e = config.experimental;
   const widget = (name) => t("Then add the {name} widget to a bar in Bars & widgets.", { name: t(name) });
@@ -830,7 +861,7 @@ function updates() {
 
 function render() {
   const scroll = document.querySelector(".content")?.scrollTop ?? 0;
-  const body = { general, look, motion, background: backgroundPage, effects: effectsPage, cat, bars, launcher, youtube: youtubePage, hotkeys, experimental: experimentalPage, updates }[section]();
+  const body = { general, look, motion, background: backgroundPage, effects: effectsPage, cat, bars, island: islandPage, launcher, youtube: youtubePage, hotkeys, experimental: experimentalPage, updates }[section]();
   app.innerHTML = `<nav class="side">
       <div class="brand"><span class="logo"></span><div><b>Dynamic Dock</b><small>${t("Settings")}</small></div></div>
       ${SECTIONS.map(([id, ic, label]) => `<button class="nav ${id === section ? "is-on" : ""}" data-section="${id}">${icon(ic)}<span>${t(label)}</span></button>`).join("")}
@@ -989,6 +1020,10 @@ app.addEventListener("click", async (e) => {
     const p = FX_PRESETS.find((x) => x.id === d.fxPreset);
     Object.assign(config.effects, p ? presetEffects(p) : EFFECTS_OFF, { enabled: true });
     if (p?.theme) config.look.theme = p.theme;
+    return changed({ rerender: true });
+  }
+  if ("placeIsland" in d) {
+    placeIsland(config);
     return changed({ rerender: true });
   }
   if (d.bgPick != null) {
@@ -1273,7 +1308,8 @@ app.addEventListener("change", async (e) => {
   }
   if (el.type === "checkbox") {
     setByPath(el.dataset.path, el.checked);
-    return changed({ rerender: el.dataset.path.startsWith("@") || el.dataset.path === "cat.enabled" || el.dataset.path === "palette.enabled" || el.dataset.path.startsWith("youtube.") || el.dataset.path.startsWith("experimental.") || el.dataset.path.startsWith("effects.") || el.dataset.path.startsWith("background.") });
+    if (el.dataset.path === "island.enabled" && el.checked) placeIsland(config);
+    return changed({ rerender: el.dataset.path.startsWith("@") || el.dataset.path === "cat.enabled" || el.dataset.path === "palette.enabled" || el.dataset.path.startsWith("youtube.") || el.dataset.path.startsWith("experimental.") || el.dataset.path === "island.enabled" || el.dataset.path.startsWith("effects.") || el.dataset.path.startsWith("background.") });
   }
   if (el.tagName === "SELECT") {
     // Number settings stay numbers ("How many to keep").

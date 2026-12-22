@@ -132,6 +132,16 @@ export const CATALOG = {
       hideIdle: { type: "bool", label: "Hide while nothing plays", default: false },
     },
   },
+  // Offered only while Settings > Live Island is on; with it off it stays
+  // in the saved bars but draws nothing.
+  island: {
+    label: "Live Island",
+    icon: "island",
+    group: "media",
+    blurb: "Changes shape for music, timers and more",
+    setting: "island",
+    single: true,
+  },
   volume: {
     label: "Volume",
     icon: "volume",
@@ -444,6 +454,20 @@ export function defaults() {
       system: true,
       breaks: "0",
     },
+    // Live Island (dock/widgets/island.js): off until turned on in
+    // Settings > Live Island, which also puts its widget on a bar.
+    island: {
+      enabled: false,
+      // With nothing going on: "dot" (a small dot) or "hide".
+      idle: "dot",
+      media: true,
+      timer: true,
+      stopwatch: true,
+      glow: true,
+      // Now playing and YouTube audio step aside, on the island's bar,
+      // while the island shows the same thing.
+      hideDuplicates: true,
+    },
     // YouTube audio (src-tauri/src/youtube): off until the user turns it on
     // and has read what it does. light: yt-dlp + Windows' media player;
     // official: YouTube's own player in a hidden window, signed in.
@@ -517,12 +541,23 @@ function normaliseBar(bar, i) {
   };
 }
 
-/** Whether a catalog item may be used: experimental ones only while their
- * switch is on. */
+/** Whether a catalog item may be used: experimental ones and Live Island
+ * only while their switch is on. */
 export const itemAllowed = (config, type) => {
-  const flag = CATALOG[type]?.experimental;
+  const { experimental: flag, setting } = CATALOG[type] ?? {};
+  if (setting) return Boolean(config?.[setting]?.enabled);
   return !flag || Boolean(config?.experimental?.[flag]);
 };
+
+/** Whether Live Island is on some bar. */
+export const hasIsland = (config) => config.bars.some((b) => ZONES.some((z) => b.items[z].some((i) => i.type === "island")));
+
+/** Puts Live Island at the start of the first bar's right part, unless some
+ * bar has it already. There it grows into the free room to its left, so no
+ * icon moves under the pointer. */
+export function placeIsland(config) {
+  if (!hasIsland(config)) config.bars[0].items.right.unshift(makeItem("island"));
+}
 
 /** True when some bar shows the open apps — one of them always must. */
 export const hasApps = (bars) => bars.some((b) => ZONES.some((z) => b.items[z].some((i) => i.type === "apps")));
