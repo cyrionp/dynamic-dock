@@ -15,7 +15,7 @@ const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
 const run = (cmd, args) => call(cmd, args).catch(() => {});
 
 /** Where the video is now; while playing it moves on by itself. */
-function position(y) {
+export function position(y) {
   const { positionMs = 0, durationMs = 0, playing = false } = y.timeline ?? {};
   const now = positionMs + (playing ? (Date.now() - (y.at || Date.now())) * (y.rate || 1) : 0);
   return durationMs ? Math.min(now, durationMs) : now;
@@ -114,7 +114,7 @@ export const youtubeWidget = {
   },
 };
 
-function openPanel(anchor, ctx, opts) {
+export function openPanel(anchor, ctx, opts) {
   const seconds = Number(opts.skipSeconds) || 10;
   ctx.openPopup(anchor, {
     width: 380,

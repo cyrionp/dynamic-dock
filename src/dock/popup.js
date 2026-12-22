@@ -8,12 +8,15 @@ import { escapeHtml } from "../lib/util.js";
 
 const layer = document.getElementById("layer");
 let current = null; // { el, cleanup, anchor, focus, kind }
-let onChange = () => {};
+const listeners = new Set();
+const onChange = () => listeners.forEach((fn) => fn());
 let placement = { top: false };
 
-/** `fn()` runs whenever a pop-up or menu opens or closes (hit areas). */
+/** `fn()` runs whenever a pop-up or menu opens or closes (hit areas).
+ * Returns a function that stops it. */
 export function onLayerChange(fn) {
-  onChange = fn;
+  listeners.add(fn);
+  return () => listeners.delete(fn);
 }
 
 export function setPlacement(p) {
