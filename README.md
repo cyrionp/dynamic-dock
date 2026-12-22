@@ -137,7 +137,9 @@ JavaScript and CSS, so the whole app stays small and light on RAM and CPU.
   delay, and a global hotkey to show or hide the dock.
 - **Updates.** The app checks the GitHub releases a few seconds after it starts
   and offers **Install** / **Later** right on the dock. **Settings → Updates**
-  checks by hand and can turn the automatic check off.
+  checks by hand and can turn the automatic check off. After an update a
+  small **What's new** window says once what changed; the same page opens it
+  again.
 - **English and Turkish** interface; export, import and reset of all settings.
 - **Experimental** (each off until turned on in **Settings → Experimental**;
   while off, nothing of it runs). None of them reads or changes the
@@ -213,9 +215,16 @@ Layout:
   `src-tauri/src/palette` (fuzzy matching, learning, calculator, the
   built-in settings pages and commands, file index, unit
   converter and widget commands).
+- `src/whatsnew` – the window shown once after an update.
 - `src/lib` – shared config schema, themes, icons and translations.
 
 ## Releasing
+
+Every change a user can notice adds a short note at the top of
+`src/lib/release-notes.js` (its Turkish goes in `src/lib/i18n-tr.js`). After an
+update the dock shows the notes added since the version it came from. The
+Release workflow warns when a release brings no new note; the window then only
+says "Small fixes and improvements".
 
 Pushing a tag such as `v0.2.0` (or running it by hand) runs the Release
 workflow: it builds the Windows setup `.exe` with that version, signs it for

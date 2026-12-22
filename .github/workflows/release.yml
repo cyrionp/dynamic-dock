@@ -39,6 +39,15 @@ jobs:
             exit 1
           fi
 
+      # The app shows these notes after the update (src/lib/release-notes.js).
+      - name: Check for release notes
+        run: |
+          LAST="$(gh release view --json tagName --jq .tagName || true)"
+          if [ -n "$LAST" ] && git fetch --quiet --depth=1 origin "refs/tags/$LAST" \
+            && git diff --quiet FETCH_HEAD HEAD -- src/lib/release-notes.js; then
+            echo "::warning::No new note in src/lib/release-notes.js since $LAST: What's new will only say 'Small fixes and improvements'."
+          fi
+
       - uses: actions/setup-node@v7
         with:
           node-version: 24

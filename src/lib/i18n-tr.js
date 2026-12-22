@@ -883,4 +883,12 @@ export const TR = {
   "Search, or paste a YouTube link": "Ara ya da YouTube linki yapıştır",
   "Add the link to the queue": "Linki sıraya ekle",
   "Play or search": "Çal ya da ara",
+  "What's new": "Yenilikler",
+  "Version {version}": "Sürüm {version}",
+  "Got it": "Tamam",
+  "Small fixes and improvements": "Küçük düzeltmeler ve iyileştirmeler",
+  "Nothing new to learn this time.": "Bu sefer öğrenecek yeni bir şey yok.",
+  // Release notes (src/lib/release-notes.js).
+  "What's new, after every update": "Her güncellemeden sonra yenilikler",
+  "This small window opens once after an update and tells you what changed. You can open it again in Settings → Updates & about.": "Bu ufak pencere güncellemeden sonra bir kez açılır ve nelerin değiştiğini kısaca anlatır. Ayarlar → Güncellemeler ve hakkında'dan tekrar açabilirsin.",
 };

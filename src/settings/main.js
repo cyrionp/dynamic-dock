@@ -804,7 +804,7 @@ function updates() {
   }[s.status];
   return `<h2>${t("Updates & about")}</h2>
     <div class="card">
-      ${row(t("Version"), `<b>${escapeHtml(s.version || "…")}</b>`)}
+      ${row(t("Version"), `<b>${escapeHtml(s.version || "…")}</b><button class="ghost" data-whats-new ${inTauri ? "" : "disabled"}>${t("What's new")}</button>`)}
       ${row(t("Check for updates at start-up"), toggle("updates.auto"))}
       <div class="update-line"><span>${escapeHtml(status || "")}${s.error && s.status === "available" ? `<br><small>${escapeHtml(s.error)}</small>` : ""}</span>
         ${s.status === "available" ? `<button class="primary" data-install>${t("Install and restart")}</button>` : `<button class="ghost" data-check ${s.status === "checking" || !inTauri ? "disabled" : ""}>${t("Check now")}</button>`}</div>
@@ -1184,6 +1184,7 @@ app.addEventListener("click", async (e) => {
 
   /* updates & about */
   if ("check" in d) return checkForUpdates();
+  if ("whatsNew" in d) return call("whats_new_open", { title: t("What's new") });
   if ("install" in d) return installUpdate();
   if ("export" in d) return exportConfig();
   if ("import" in d) return importConfig();

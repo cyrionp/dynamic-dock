@@ -18,6 +18,7 @@ import { createCat } from "./cat.js";
 import { createEffects } from "./effects.js";
 import { createBackground } from "./background.js";
 import { checkOnLaunch, onUpdate, installUpdate, readVersion } from "../lib/updates.js";
+import { NOTES, afterStart } from "../lib/release-notes.js";
 import {
   openPopup,
   openMenu,
@@ -570,6 +571,13 @@ function offerUpdate(s) {
   });
 }
 
+/** After an update: what's new, once, in a small window of its own. */
+async function offerWhatsNew() {
+  const next = afterStart(await call("whats_new_state"));
+  if (next === "remember") await call("whats_new_remember", { seen: NOTES.map((n) => n.id) });
+  if (next === "show") await call("whats_new_open", { title: t("What's new") });
+}
+
 // Errors go to the log file (%LOCALAPPDATA%\DynamicDock\dock.log).
 function report(what) {
   call("log_message", { message: String(what) }).catch(() => {});
@@ -682,6 +690,8 @@ async function boot() {
   // One update check and offer, on the main screen's dock.
   if (config.updates.auto && isPrimaryDock) checkOnLaunch();
   onUpdate(offerUpdate);
+  // Once the dock has settled, so it never slows the start down.
+  if (inTauri && isPrimaryDock) setTimeout(() => offerWhatsNew().catch(report), 3000);
 
   onConfigChange((next) => {
     config = next;

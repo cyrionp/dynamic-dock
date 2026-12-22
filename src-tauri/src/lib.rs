@@ -27,6 +27,7 @@ mod tasks;
 mod tray_host;
 mod volume;
 mod wallpaper;
+mod whatsnew;
 mod youtube;
 
 use std::collections::{HashMap, HashSet};
@@ -557,6 +558,34 @@ fn settings_ready(app: AppHandle) {
     }
 }
 
+/// What's new after an update (see `whatsnew`).
+#[tauri::command]
+fn whats_new_state(app: AppHandle) -> whatsnew::State {
+    whatsnew::state(&app)
+}
+
+#[tauri::command]
+fn whats_new_remember(seen: Vec<String>, app: AppHandle) -> Result<(), String> {
+    whatsnew::remember(&app, seen)
+}
+
+#[tauri::command]
+async fn whats_new_open(title: String, app: AppHandle) {
+    whatsnew::open(&app, title);
+}
+
+/// The page has painted: show it and note down what it showed.
+#[tauri::command]
+fn whats_new_ready(seen: Vec<String>, height: f64, app: AppHandle) -> Result<(), String> {
+    whatsnew::ready(&app, height);
+    whatsnew::remember(&app, seen)
+}
+
+#[tauri::command]
+fn whats_new_close(app: AppHandle) {
+    whatsnew::close(&app);
+}
+
 #[tauri::command]
 fn quit_app(app: AppHandle) {
     shell::shutdown();
@@ -947,6 +976,11 @@ pub fn run() {
             dock_focus,
             open_settings,
             settings_ready,
+            whats_new_state,
+            whats_new_remember,
+            whats_new_open,
+            whats_new_ready,
+            whats_new_close,
             quit_app,
             set_taskbar_paused,
             set_tray_labels,
@@ -992,6 +1026,7 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle();
             config::load(handle);
+            whatsnew::init();
             build_tray(handle)?;
             watch_session_end(handle);
             spawn_click_through(handle);
