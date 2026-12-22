@@ -23,11 +23,12 @@ import {
 import { THEMES, themeColors } from "../lib/themes.js";
 import { FX_PRESETS, EFFECTS_OFF, presetEffects, matchesPreset } from "../lib/effects.js";
 import { BUILTINS, FITS, MAX_LIBRARY, builtinById, layerDefaults, imageUrl, imageStyle, tintStyle, layerFor, addPicture, prunePictures } from "../lib/backgrounds.js";
-import { setLang, t, LANGUAGES } from "../lib/i18n.js";
+import { setLang, getLang, t, LANGUAGES } from "../lib/i18n.js";
 import { icon } from "../lib/icons.js";
 import { escapeHtml, debounce, baseName } from "../lib/util.js";
 import { onUpdate, checkForUpdates, installUpdate, readVersion } from "../lib/updates.js";
 import { demo } from "../dock/demo.js";
+import { scan, prepare, find, markLabel } from "./search.js";
 
 const app = document.getElementById("app");
 let config = null;
@@ -859,22 +860,216 @@ function updates() {
 
 /* ---------- page ---------- */
 
+const PAGES = { general, look, motion, background: backgroundPage, effects: effectsPage, cat, bars, island: islandPage, launcher, youtube: youtubePage, hotkeys, experimental: experimentalPage, updates };
+
 function render() {
   const scroll = document.querySelector(".content")?.scrollTop ?? 0;
-  const body = { general, look, motion, background: backgroundPage, effects: effectsPage, cat, bars, island: islandPage, launcher, youtube: youtubePage, hotkeys, experimental: experimentalPage, updates }[section]();
+  const typing = document.activeElement?.matches("[data-search]") ? document.activeElement.selectionStart : null;
+  const body = query ? resultsHtml() : PAGES[section]();
   app.innerHTML = `<nav class="side">
       <div class="brand"><span class="logo"></span><div><b>Dynamic Dock</b><small>${t("Settings")}</small></div></div>
-      ${SECTIONS.map(([id, ic, label]) => `<button class="nav ${id === section ? "is-on" : ""}" data-section="${id}">${icon(ic)}<span>${t(label)}</span></button>`).join("")}
+      <div class="find ${query ? "is-on" : ""}">${icon("search")}<input class="input" type="text" data-search value="${escapeHtml(query)}" placeholder="${t("Search settings")}" aria-label="${t("Search settings")}" spellcheck="false" autocomplete="off" /><kbd>Ctrl F</kbd><button class="icon-btn" data-search-clear title="${t("Clear")}">${icon("close")}</button></div>
+      ${SECTIONS.map(([id, ic, label]) => `<button class="nav ${id === section && !query ? "is-on" : ""}" data-section="${id}">${icon(ic)}<span>${t(label)}</span></button>`).join("")}
       <span class="saved">${icon("check")} ${t("Saved")}</span>
     </nav>
     <main class="content">${body}</main>`;
   const content = document.querySelector(".content");
   content.scrollTop = scroll;
-  if (section === "background") {
+  if (typing != null) {
+    const box = document.querySelector("[data-search]");
+    box.focus();
+    box.setSelectionRange(typing, typing);
+  }
+  if (section === "background" && !query) {
     paintPreview();
     paintThumbs();
   }
 }
+
+/* ---------- search ---------- */
+
+let query = "";
+let index = null; // built when a search starts, dropped when it ends
+let hits = [];
+let picked = 0;
+
+/** Settings that only show after another one is changed: they are found too. */
+function hiddenSteps() {
+  const bg = `background.${bgKey()}`;
+  return [
+    ...["particles", "neon", "weather", "load"].map((k) => ["effects", `effects.${k}`, true]),
+    ["background", "background.scope", config.background.scope === "each" ? "all" : "each"],
+    get(`${bg}.image`) ? ["background", `${bg}.tint`, "#7c9cff"] : ["background", `${bg}.image`, `b:${BUILTINS[0].id}`, "Pictures"],
+    ["youtube", "youtube.engine", config.youtube.engine === "official" ? "light" : "official"],
+    ["youtube", "youtube.cookies", "official"],
+  ];
+}
+
+/** A page's entries, with their English names beside them. */
+function readPage(id) {
+  const read = () => {
+    const box = document.createElement("template");
+    box.innerHTML = PAGES[id]();
+    return scan(box.content, id);
+  };
+  const own = read();
+  if (getLang() === "en") return own.map((e) => prepare(e));
+  setLang("en");
+  try {
+    const en = read();
+    return own.map((e, i) => prepare(e, en[i]));
+  } finally {
+    setLang(config.lang);
+  }
+}
+
+function buildIndex() {
+  const all = new Map();
+  const add = (e) => !all.has(e.id) && all.set(e.id, e);
+  for (const [id] of SECTIONS) readPage(id).forEach(add);
+
+  const real = config;
+  for (const [id, path, value, heading] of hiddenSteps()) {
+    const label = heading ? t(heading) : "";
+    try {
+      config = structuredClone(real);
+      set(path, value);
+      for (const e of readPage(id)) add({ ...e, needs: { path, label } });
+    } finally {
+      config = real;
+    }
+  }
+
+  for (const [type, m] of Object.entries(CATALOG)) {
+    if (!itemAllowed(config, type)) continue;
+    const entry = (tr) => ({
+      id: `widget|${type}`,
+      section: "bars",
+      kind: "widget",
+      type,
+      page: tr("Bars & widgets"),
+      group: tr("Widget"),
+      label: tr(m.label),
+      hint: tr(m.blurb),
+      options: Object.values(m.options ?? {}).map((o) => tr(o.label)),
+    });
+    add(prepare(entry(t), entry((s) => s)));
+  }
+  return [...all.values()];
+}
+
+/** Where a widget is: the open bar first, then the others. */
+function placedWidget(type) {
+  const order = [openBar, ...config.bars.keys()];
+  for (const i of order) {
+    const item = ZONES.flatMap((z) => config.bars[i]?.items[z] ?? []).find((x) => x.type === type);
+    if (item) return { bar: i, item };
+  }
+  return null;
+}
+
+function hitHtml(e, i) {
+  const ic = e.kind === "widget" ? CATALOG[e.type].icon : SECTIONS.find(([id]) => id === e.section)[1];
+  let where = [e.kind === "page" ? "" : e.page, e.group].filter(Boolean).join(" › ");
+  if (e.kind === "widget") {
+    const at = placedWidget(e.type);
+    where = `${e.page} › ${at ? config.bars[at.bar].name : t("Add to the bar")}`;
+  }
+  const row = e.needs?.label || (e.needs && textOfRow(e));
+  return `<button class="hit ${i === picked ? "is-on" : ""}" data-hit="${i}">
+      <span class="hit-ic">${icon(ic)}</span>
+      <span class="hit-text"><b>${markLabel(e.label, query)}</b>${e.hint ? `<small>${escapeHtml(e.hint)}</small>` : ""}${row ? `<small class="hit-needs">${escapeHtml(t("Shows up once you change “{name}”.", { name: row }))}</small>` : ""}</span>
+      ${where ? `<span class="hit-where">${escapeHtml(where)}</span>` : ""}</button>`;
+}
+
+/** The name of the setting that brings a hidden one up. */
+const textOfRow = (e) => index.find((x) => x.path === e.needs.path && !x.needs)?.label ?? "";
+
+function resultsHtml() {
+  index ??= buildIndex();
+  hits = find(index, query);
+  picked = Math.min(picked, Math.max(0, hits.length - 1));
+  if (!hits.length) return `<h2>${t("Search results")}</h2><div class="card no-hits">${icon("search")}<b>${escapeHtml(t("Nothing found for “{q}”", { q: query.trim() }))}</b><p class="row-hint">${t("Try a shorter or a different word.")}</p></div>`;
+  return `<h2>${t("Search results")}</h2><div class="card hits">${hits.map(hitHtml).join("")}</div>`;
+}
+
+function setQuery(value) {
+  const was = query;
+  query = value.trim() ? value : "";
+  picked = 0;
+  if (!query) index = null;
+  if (!query && !was) return;
+  if (!query || !was) {
+    render();
+    // render() draws the kept query; the box shows what is being typed.
+    const box = document.querySelector("[data-search]");
+    if (box.value !== value) box.value = value;
+  } else document.querySelector(".content").innerHTML = resultsHtml();
+  document.querySelector(".content").scrollTop = 0;
+}
+
+function pickHit(i) {
+  if (!hits.length) return;
+  picked = (i + hits.length) % hits.length;
+  document.querySelectorAll(".hit").forEach((el, n) => {
+    el.classList.toggle("is-on", n === picked);
+    if (n === picked) el.scrollIntoView({ block: "nearest" });
+  });
+}
+
+/** Opens the page of a result and shows where it is. */
+function openHit(e) {
+  if (!e) return;
+  query = "";
+  index = null;
+  section = e.section;
+  const at = e.kind === "widget" ? placedWidget(e.type) : null;
+  if (at) {
+    openBar = at.bar;
+    if (Object.keys(CATALOG[e.type].options ?? {}).length) expanded.add(at.item.uid);
+  }
+  document.activeElement?.blur();
+  render();
+  const content = document.querySelector(".content");
+  content.scrollTop = 0;
+  if (e.kind === "page") return;
+  if (e.kind === "widget" && !at) {
+    catalogPicker("right");
+    const box = document.querySelector(".modal-wrap:last-child .cat-search");
+    box.value = e.label;
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+    return;
+  }
+  const live = scan(content, section);
+  const el = at
+    ? content.querySelector(`[data-uid="${at.item.uid}"]`)
+    : (live.find((x) => x.id === e.id)?.el ??
+      content.querySelector(`[data-path="${e.needs?.path}"]`)?.closest(".row") ??
+      live.find((x) => x.kind === "group" && x.label === e.needs?.label)?.el);
+  if (!el) return;
+  el.scrollIntoView({ block: "center" });
+  el.classList.add("is-found");
+}
+
+document.addEventListener("keydown", (e) => {
+  const box = document.querySelector("[data-search]");
+  if (!box || e.defaultPrevented || document.querySelector(".modal-wrap")) return;
+  if (e.ctrlKey && !e.altKey && !e.shiftKey && e.code === "KeyF") {
+    e.preventDefault();
+    box.focus();
+    return box.select();
+  }
+  if (e.target !== box || e.isComposing) return;
+  if (e.key === "Escape") setQuery("");
+  else if (!query) return;
+  else if (e.key === "ArrowDown") pickHit(picked + 1);
+  else if (e.key === "ArrowUp") pickHit(picked - 1);
+  else if (e.key === "Enter") openHit(hits[picked]);
+  else return;
+  e.preventDefault();
+});
+
+/* ---------- finding widgets ---------- */
 
 function findItem(uid) {
   for (const bar of config.bars) for (const z of ZONES) {
@@ -997,7 +1192,14 @@ app.addEventListener("click", async (e) => {
   const el = e.target.closest("button, [data-theme]");
   if (!el) return;
   const d = el.dataset;
+  if (d.hit) return openHit(hits[Number(d.hit)]);
+  if ("searchClear" in d) {
+    setQuery("");
+    return document.querySelector("[data-search]").focus();
+  }
   if (d.section) {
+    query = "";
+    index = null;
     section = d.section;
     try {
       localStorage.setItem("dd.settings.section", section);
@@ -1234,6 +1436,10 @@ app.addEventListener("click", async (e) => {
 
 app.addEventListener("input", (e) => {
   const el = e.target;
+  if ("search" in el.dataset) {
+    el.closest(".find").classList.toggle("is-on", !!el.value);
+    return setQuery(el.value);
+  }
   if (el.dataset.path && el.type === "range") {
     const v = Number(el.value);
     setByPath(el.dataset.path, v);
@@ -1470,6 +1676,8 @@ async function boot() {
   window.addEventListener("hashchange", () => {
     const next = location.hash.slice(1);
     if (SECTIONS.some(([id]) => id === next)) {
+      query = "";
+      index = null;
       section = next;
       render();
     }

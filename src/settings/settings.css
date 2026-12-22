@@ -97,6 +97,8 @@ a {
   flex-direction: column;
   gap: 2px;
   border-right: 1px solid var(--line);
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 .brand {
@@ -121,7 +123,55 @@ a {
   box-shadow: 0 6px 16px rgba(108, 140, 255, 0.35);
 }
 
+.find {
+  position: relative;
+  flex: none;
+  margin-bottom: 10px;
+}
+
+.find .input {
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  padding: 0 34px;
+}
+
+.find > .ic {
+  position: absolute;
+  left: 11px;
+  top: 9px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.find kbd,
+.find .icon-btn {
+  position: absolute;
+  right: 4px;
+  top: 3px;
+}
+
+.find kbd {
+  right: 10px;
+  top: 9px;
+  font: inherit;
+  font-size: 11px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.find .icon-btn,
+.find.is-on kbd,
+.find:focus-within kbd {
+  display: none;
+}
+
+.find.is-on .icon-btn {
+  display: grid;
+}
+
 .nav {
+  flex: none;
   display: flex;
   gap: 12px;
   align-items: center;
@@ -254,6 +304,101 @@ p.row-hint {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* ---------- search results ---------- */
+
+.hits {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding: 6px;
+}
+
+.hit {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  text-align: left;
+}
+
+.hit:hover,
+.hit.is-on {
+  background: var(--hover);
+}
+
+.hit.is-on {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.hit-ic {
+  display: grid;
+  color: var(--accent);
+}
+
+.hit-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.hit-text b {
+  font-weight: 500;
+}
+
+.hit-text mark {
+  background: none;
+  color: var(--accent);
+}
+
+.hit-text small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hit-text .hit-needs {
+  color: var(--accent);
+}
+
+.hit-where {
+  flex: none;
+  max-width: 40%;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: right;
+}
+
+.no-hits {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 40px 16px;
+}
+
+.no-hits .ic {
+  width: 26px;
+  height: 26px;
+  margin-bottom: 6px;
+  color: var(--muted);
+}
+
+/* The setting a search result led to. */
+.is-found {
+  border-radius: 8px;
+  animation: found 2.4s ease-out;
+}
+
+@keyframes found {
+  0%,
+  60% {
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
 }
 
 /* toggle */

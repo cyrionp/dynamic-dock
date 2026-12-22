@@ -146,6 +146,9 @@ JavaScript and CSS, so the whole app stays small and light on RAM and CPU.
   checks by hand and can turn the automatic check off. After an update a
   small **What's new** window says once what changed; the same page opens it
   again.
+- **Search in Settings.** `Ctrl+F` finds any setting, theme or widget by its
+  name, description or choices and opens its place. English names also work
+  in the Turkish interface.
 - **English and Turkish** interface; export, import and reset of all settings.
 - **Experimental** (each off until turned on in **Settings → Experimental**;
   while off, nothing of it runs). None of them reads or changes the
