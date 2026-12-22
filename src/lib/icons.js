@@ -6,6 +6,7 @@ const P = {
   camera: `<rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="M16 10.5l5-3v9l-5-3z"/>`,
   bluetooth: `<path d="M7 7l10 10-5 4V3l5 4L7 17"/>`,
   inbox: `<path d="M3 13l3-8h12l3 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/>`,
+  island: `<rect x="2" y="7.5" width="20" height="9" rx="4.5"/><circle cx="7" cy="12" r="1.3"/><path d="M12 12h5.5"/>`,
   flask: `<path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7 15h10"/>`,
   mouse: `<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/>`,
   gamepad: `<path d="M7 7h10a5 5 0 0 1 4.8 6.4l-1 3.4a2.5 2.5 0 0 1-4.3.9L14.5 16h-5l-2 1.7a2.5 2.5 0 0 1-4.3-.9l-1-3.4A5 5 0 0 1 7 7z"/><path d="M8 10v4M6 12h4M15.5 11h.01M17.5 13h.01"/>`,

@@ -9,13 +9,13 @@ import { media as mediaSource, volume as volumeSource, audio as audioSource, cha
 const control = (action) => call("media_control", { action }).catch(() => {});
 
 /** Where the track is now; while playing it moves on by itself. */
-function position(m) {
+export function position(m) {
   const { positionMs = 0, durationMs = 0 } = m.timeline ?? {};
   const now = positionMs + (m.playing ? Date.now() - (m.at || Date.now()) : 0);
   return durationMs ? Math.min(now, durationMs) : now;
 }
 
-function prettySource(src) {
+export function prettySource(src) {
   const s = String(src || "").replace(/\.exe$/i, "").split(/[!\\.]/).filter(Boolean);
   return s.length ? s[s.length - 1] : t("Media");
 }
@@ -47,7 +47,7 @@ const cover = (m, cls) =>
 
 const VOLUME_STEP = 0.02;
 
-function wheelVolume(el) {
+export function wheelVolume(el) {
   el.addEventListener(
     "wheel",
     (e) => {
