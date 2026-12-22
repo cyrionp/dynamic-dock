@@ -1,12 +1,13 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissions for the dock, the settings window and the launcher",
+  "description": "Permissions for the dock, the settings window, the launcher and what's new",
   "windows": [
     "dock",
     "dock-*",
     "settings",
-    "launcher"
+    "launcher",
+    "whatsnew"
   ],
   "permissions": [
     "core:default",
