@@ -889,6 +889,8 @@ export const TR = {
   "Small fixes and improvements": "Küçük düzeltmeler ve iyileştirmeler",
   "Nothing new to learn this time.": "Bu sefer öğrenecek yeni bir şey yok.",
   // Release notes (src/lib/release-notes.js).
+  "Search in Settings": "Ayarlarda arama",
+  "Find any setting, theme or widget from the box at the top left of Settings, or with Ctrl+F. Pick a result and its page opens with the setting highlighted.": "Ayarların sol üstündeki kutudan ya da Ctrl+F ile istediğin ayarı, temayı veya widget'ı bul. Sonucu seçince sayfası açılır ve ayar vurgulanır.",
   "A black capsule on the dock that changes shape with your music, YouTube audio, timers and stopwatches. Click it for the buttons. Turn it on in Settings → Live Island.": "Dock'ta müziğe, YouTube sesine, zamanlayıcılara ve kronometrelere göre şekil değiştiren siyah bir kapsül. Düğmeleri için tıkla. Ayarlar → Canlı Ada'dan açabilirsin.",
   "What's new, after every update": "Her güncellemeden sonra yenilikler",
   "This small window opens once after an update and tells you what changed. You can open it again in Settings → Updates & about.": "Bu ufak pencere güncellemeden sonra bir kez açılır ve nelerin değiştiğini kısaca anlatır. Ayarlar → Güncellemeler ve hakkında'dan tekrar açabilirsin.",

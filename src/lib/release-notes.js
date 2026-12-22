@@ -12,6 +12,12 @@
 
 export const NOTES = [
   {
+    id: "settings-search",
+    icon: "search",
+    title: "Search in Settings",
+    text: "Find any setting, theme or widget from the box at the top left of Settings, or with Ctrl+F. Pick a result and its page opens with the setting highlighted.",
+  },
+  {
     id: "live-island",
     icon: "island",
     title: "Live Island",
