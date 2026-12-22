@@ -9,6 +9,7 @@ import { stopwatch, countdown, notesWidget, todo } from "./productivity.js";
 import { fps } from "./fps.js";
 import { youtubeWidget } from "./youtube.js";
 import { privacyWidget, bluetoothWidget, shelfWidget } from "./experimental.js";
+import { island } from "./island.js";
 
 export const WIDGETS = {
   apps,
@@ -35,6 +36,7 @@ export const WIDGETS = {
   weather,
   media,
   volume,
+  island,
   youtube: youtubeWidget,
   stats,
   network,

@@ -38,13 +38,13 @@ function collection(key) {
   return c;
 }
 
-const stopwatches = collection("stopwatches");
-const timers = collection("timers");
+export const stopwatches = collection("stopwatches");
+export const timers = collection("timers");
 const notes = collection("notes");
 const todos = collection("todos");
 
 /** Re-runs `fn` every `ms` while `active()` says so. */
-function ticker(fn, ms, active) {
+export function ticker(fn, ms, active) {
   let timer = 0;
   const run = () => {
     clearTimeout(timer);
@@ -56,7 +56,7 @@ function ticker(fn, ms, active) {
 
 /* ---------- stopwatch ---------- */
 
-const elapsed = (s) => (s.running ? s.accumulated + (Date.now() - s.startedAt) : s.accumulated);
+export const elapsed = (s) => (s.running ? s.accumulated + (Date.now() - s.startedAt) : s.accumulated);
 
 export const stopwatch = {
   render(el, item, ctx) {
@@ -116,9 +116,7 @@ export const stopwatch = {
           });
           body.addEventListener("click", (e) => {
             if (e.target.closest("[data-add]")) {
-              const n = stopwatches.items.length + 1;
-              stopwatches.set([...stopwatches.items, { id: newId(), name: t("Stopwatch {n}", { n }), running: true, startedAt: Date.now(), accumulated: 0 }]);
-              return;
+              return startStopwatch();
             }
             const row = e.target.closest("[data-id]");
             if (!row) return;
@@ -150,7 +148,24 @@ export const stopwatch = {
 
 /* ---------- timers ---------- */
 
-const remaining = (x) => (x.running ? Math.max(0, x.endsAt - Date.now()) : x.remainingMs);
+export const remaining = (x) => (x.running ? Math.max(0, x.endsAt - Date.now()) : x.remainingMs);
+
+/** Starts a countdown of `ms`. */
+export function startTimer(ms, name) {
+  if (!ms || ms <= 0) return;
+  timers.set([...timers.items, { id: newId(), name: name || formatDuration(ms), duration: ms, running: true, endsAt: Date.now() + ms, remainingMs: ms, done: false }]);
+}
+
+/** Starts a new stopwatch. */
+export function startStopwatch() {
+  const n = stopwatches.items.length + 1;
+  stopwatches.set([...stopwatches.items, { id: newId(), name: t("Stopwatch {n}", { n }), running: true, startedAt: Date.now(), accumulated: 0 }]);
+}
+
+/** Quiets every timer that rang. */
+export function silenceTimers() {
+  if (timers.items.some((x) => x.ringing)) timers.set(timers.items.map((x) => ({ ...x, ringing: false })));
+}
 
 let audioCtx = null;
 function chime() {
@@ -243,16 +258,12 @@ export const countdown = {
     b.addEventListener("pointerleave", () => ctx.hideTip());
     b.addEventListener("click", () => {
       // Opening it silences anything that rang.
-      if (timers.items.some((x) => x.ringing)) timers.set(timers.items.map((x) => ({ ...x, ringing: false })));
+      silenceTimers();
       ctx.openPopup(b, {
         width: 330,
         className: "cd-pop",
         focus: true,
         build(body) {
-          const start = (ms, name) => {
-            if (!ms || ms <= 0) return;
-            timers.set([...timers.items, { id: newId(), name: name || formatDuration(ms), duration: ms, running: true, endsAt: Date.now() + ms, remainingMs: ms, done: false }]);
-          };
           const paint = () => {
             body.innerHTML = `<div class="pop-title">${t("Timers")}</div>
               <div class="cd-presets">${[1, 5, 10, 15, 25, 45, 60].map((m) => `<button class="chip-btn" data-min="${m}">${m < 60 ? `${m} ${t("min")}` : `1 ${t("h")}`}</button>`).join("")}</div>
@@ -288,7 +299,7 @@ export const countdown = {
           });
           body.addEventListener("click", (e) => {
             const p = e.target.closest("[data-min]");
-            if (p) return start(Number(p.dataset.min) * 60_000);
+            if (p) return startTimer(Number(p.dataset.min) * 60_000);
             const row = e.target.closest("[data-id]");
             if (!row) return;
             const x = timers.items.find((y) => String(y.id) === row.dataset.id);
@@ -317,7 +328,7 @@ export const countdown = {
             } else {
               ms = parseLength(text);
             }
-            if (ms) start(ms, name);
+            if (ms) startTimer(ms, name);
           });
           setTimeout(() => body.querySelector("input")?.focus(), 60);
           return () => {
