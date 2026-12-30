@@ -6,6 +6,7 @@ import { t } from "../../lib/i18n.js";
 import { escapeHtml, formatDuration, formatElapsed, debounce } from "../../lib/util.js";
 import { load, save, watch, newId } from "../../lib/store.js";
 import { isPrimaryDock } from "../../lib/tauri.js";
+import { startAlarm, stopAlarm } from "../timer-alarm.js";
 
 /* ---------- a tiny shared store with change listeners ---------- */
 
@@ -167,29 +168,7 @@ export function silenceTimers() {
   if (timers.items.some((x) => x.ringing)) timers.set(timers.items.map((x) => ({ ...x, ringing: false })));
 }
 
-let audioCtx = null;
-function chime() {
-  try {
-    audioCtx ??= new AudioContext();
-    const now = audioCtx.currentTime;
-    [880, 1175, 1568].forEach((f, i) => {
-      const o = audioCtx.createOscillator();
-      const g = audioCtx.createGain();
-      o.type = "sine";
-      o.frequency.value = f;
-      g.gain.setValueAtTime(0.0001, now + i * 0.18);
-      g.gain.exponentialRampToValueAtTime(0.25, now + i * 0.18 + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.18 + 0.9);
-      o.connect(g).connect(audioCtx.destination);
-      o.start(now + i * 0.18);
-      o.stop(now + i * 0.18 + 1);
-    });
-  } catch {
-    // no sound, no problem
-  }
-}
-
-/** Marks timers that ran out; true when one just did. */
+/** Marks timers that ran out. */
 function settleTimers() {
   let rang = false;
   const next = timers.items.map((x) => {
@@ -200,7 +179,6 @@ function settleTimers() {
     return x;
   });
   if (rang) timers.set(next);
-  return rang;
 }
 
 function parseLength(text) {
@@ -224,12 +202,24 @@ function watchTimers() {
   const next = timers.items.filter((x) => x.running).sort((a, c) => a.endsAt - c.endsAt)[0];
   if (!next) return;
   watchTimer = setTimeout(() => {
-    // Every dock marks the timer done; only the main screen's one rings.
-    if (settleTimers() && soundOn && isPrimaryDock) chime();
+    settleTimers();
     watchTimers();
   }, Math.max(0, next.endsAt - Date.now()) + 20);
 }
 timers.subscribe(watchTimers);
+
+// Whichever screen's dock marks a timer done first, the main one plays the
+// sound: it follows the shared `ringing` marks, not its own watcher. Marks
+// left from an earlier run stay quiet.
+let ringingIds = new Set(timers.items.filter((x) => x.ringing).map((x) => x.id));
+function soundTimers(items) {
+  const now = new Set(items.filter((x) => x.ringing).map((x) => x.id));
+  const fresh = [...now].some((id) => !ringingIds.has(id));
+  ringingIds = now;
+  if (fresh && soundOn) startAlarm();
+  else if (!now.size) stopAlarm();
+}
+if (isPrimaryDock) timers.subscribe(soundTimers);
 
 export const countdown = {
   render(el, item, ctx) {

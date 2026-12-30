@@ -895,6 +895,8 @@ export const TR = {
   "Small fixes and improvements": "Küçük düzeltmeler ve iyileştirmeler",
   "Nothing new to learn this time.": "Bu sefer öğrenecek yeni bir şey yok.",
   // Release notes (src/lib/release-notes.js).
+  "A longer sound when a timer ends": "Zamanlayıcı bitince daha uzun ses",
+  "A finished timer now rings several times, for about 13 seconds, and no longer stays silent at times when you use more than one screen. Click the timer to silence it.": "Biten zamanlayıcı artık yaklaşık 13 saniye boyunca birkaç kez çalıyor ve birden fazla ekran kullanırken bazen sessiz kalmıyor. Susturmak için zamanlayıcıya tıkla.",
   "Notification count on the bell": "Zilde bildirim sayısı",
   "The Notifications button now shows how many notifications are waiting in Windows' notification centre. You can turn the number off in the button's own settings.": "Bildirimler düğmesi artık Windows bildirim merkezinde kaç bildirimin beklediğini gösteriyor. Sayıyı düğmenin kendi ayarlarından kapatabilirsin.",
   "Search in Settings": "Ayarlarda arama",

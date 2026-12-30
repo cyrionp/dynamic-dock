@@ -12,6 +12,12 @@
 
 export const NOTES = [
   {
+    id: "timer-alarm",
+    icon: "timer",
+    title: "A longer sound when a timer ends",
+    text: "A finished timer now rings several times, for about 13 seconds, and no longer stays silent at times when you use more than one screen. Click the timer to silence it.",
+  },
+  {
     id: "notification-count",
     icon: "bell",
     title: "Notification count on the bell",
