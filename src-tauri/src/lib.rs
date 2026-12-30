@@ -382,6 +382,11 @@ async fn badges_list() -> badges::Badges {
 }
 
 #[tauri::command]
+async fn notifications_count() -> u32 {
+    badges::count()
+}
+
+#[tauri::command]
 async fn taskbar_pins() -> Vec<apps::TaskbarPin> {
     apps::taskbar_pins()
 }
@@ -944,6 +949,7 @@ pub fn run() {
             installed_apps,
             taskbar_pins,
             badges_list,
+            notifications_count,
             overlays_list,
             window_previews,
             launch,

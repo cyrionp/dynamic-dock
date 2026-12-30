@@ -1,4 +1,5 @@
-//! Notification counts on app icons (WhatsApp, Teams and other Store apps).
+//! Notification counts: on app icons (WhatsApp, Teams and other Store apps)
+//! and on the Notifications button.
 //!
 //! These apps set their taskbar badge through Windows' notification system,
 //! which keeps it in its own database (`wpndatabase.db`). Explorer's taskbar
@@ -6,6 +7,10 @@
 //! the badges from that database every few seconds and sends
 //! `badges://update` when they change: app id (lower case) → badge, either a
 //! number as text or "•" for a status glyph.
+//!
+//! The same database holds the notifications waiting in the notification
+//! centre. Only how many there are is read, never what they say; the number
+//! goes out as `notifications://count` when it changes.
 //!
 //! The database is opened read-only with the SQLite that ships with Windows
 //! (`winsqlite3.dll`), loaded at run time, so nothing is added to the app and
@@ -18,11 +23,12 @@
 use std::collections::BTreeMap;
 
 pub const BADGES_EVENT: &str = "badges://update";
+pub const COUNT_EVENT: &str = "notifications://count";
 
 pub type Badges = BTreeMap<String, String>;
 
 #[cfg(windows)]
-pub use imp::{init, snapshot};
+pub use imp::{count, init, snapshot};
 
 #[cfg(not(windows))]
 pub fn init(_app: &tauri::AppHandle) {}
@@ -30,6 +36,11 @@ pub fn init(_app: &tauri::AppHandle) {}
 #[cfg(not(windows))]
 pub fn snapshot() -> Badges {
     Badges::new()
+}
+
+#[cfg(not(windows))]
+pub fn count() -> u32 {
+    0
 }
 
 /// What a badge payload (`<badge value="3"/>`) shows, if anything.
@@ -53,9 +64,10 @@ fn badge_text(payload: &str) -> Option<String> {
 
 #[cfg(windows)]
 mod imp {
-    use super::{badge_text, Badges, BADGES_EVENT};
+    use super::{badge_text, Badges, BADGES_EVENT, COUNT_EVENT};
     use std::ffi::{c_char, c_int, c_void, CString};
     use std::path::{Path, PathBuf};
+    use std::sync::atomic::{AtomicU32, Ordering};
     use std::sync::Mutex;
     use std::time::{Duration, SystemTime, UNIX_EPOCH};
     use tauri::{AppHandle, Emitter};
@@ -64,6 +76,12 @@ mod imp {
     use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
 
     static CURRENT: Mutex<Badges> = Mutex::new(Badges::new());
+    /// Notifications waiting in the notification centre.
+    static COUNT: AtomicU32 = AtomicU32::new(0);
+
+    pub fn count() -> u32 {
+        COUNT.load(Ordering::Relaxed)
+    }
 
     pub fn snapshot() -> Badges {
         CURRENT.lock().map(|b| b.clone()).unwrap_or_default()
@@ -102,13 +120,16 @@ mod imp {
                         sql.read(&copy).map_err(|c| format!("{e}; reading a copy failed too: {c}"))
                     });
                     match result {
-                        Ok(badges) => {
+                        Ok((badges, waiting)) => {
                             if !logged || failed {
                                 logged = true;
                                 let how = if via_copy { "a copy of " } else { "" };
                                 crate::log::write(&format!("badges: reading {how}the notification database works"));
                             }
                             failed = false;
+                            if COUNT.swap(waiting, Ordering::Relaxed) != waiting {
+                                let _ = app.emit(COUNT_EVENT, waiting);
+                            }
                             let changed = CURRENT.lock().map(|mut c| {
                                 if *c == badges {
                                     false
@@ -222,11 +243,11 @@ mod imp {
             }
         }
 
-        /// The badge of every app that has one. A later badge of the same app
-        /// replaces an earlier one.
-        fn read(&self, path: &std::path::Path) -> Result<Badges, String> {
+        /// The badge of every app that has one (a later badge of the same app
+        /// replaces an earlier one), and how many notifications are waiting.
+        fn read(&self, path: &std::path::Path) -> Result<(Badges, u32), String> {
             let file = CString::new(path.to_string_lossy().as_bytes()).map_err(|e| e.to_string())?;
-            // Badges expire (after three days by default); Windows clears them
+            // Badges and notifications expire (after three days by default); Windows clears them
             // out on its own schedule, so skip the ones past their time.
             // ExpiryTime is a FILETIME: 100 ns steps since 1601.
             let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) as i64;
@@ -281,8 +302,28 @@ mod imp {
                     }
                 }
                 (self.finalize)(stmt);
+                let waiting = self.waiting(db, filetime_now);
                 (self.close)(db);
-                Ok(out)
+                Ok((out, waiting?))
+            }
+        }
+
+        /// How many notifications the notification centre holds. Windows
+        /// deletes a row when its notification is dismissed.
+        unsafe fn waiting(&self, db: Db, filetime_now: i64) -> Result<u32, String> {
+            let query = c"SELECT COUNT(*) FROM Notification \
+                          WHERE Type = 'toast' AND (ExpiryTime IS NULL OR ExpiryTime <= 0 OR ExpiryTime > ?1)";
+            unsafe {
+                let mut stmt: Stmt = std::ptr::null_mut();
+                let rc = (self.prepare_v2)(db, query.as_ptr(), -1, &mut stmt, std::ptr::null_mut());
+                if rc != SQLITE_OK || stmt.is_null() {
+                    return Err(format!("can't count the notifications (SQLite error {rc})"));
+                }
+                (self.bind_int64)(stmt, 1, filetime_now);
+                let rc = (self.step)(stmt);
+                let count = if rc == SQLITE_ROW { text(self, stmt, 0).parse().ok() } else { None };
+                (self.finalize)(stmt);
+                count.ok_or_else(|| format!("can't count the notifications (SQLite error {rc})"))
             }
         }
     }

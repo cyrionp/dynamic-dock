@@ -57,6 +57,16 @@ export const badges = source({
   },
 });
 
+/** How many notifications wait in Windows' notification centre. */
+export const notificationCount = source({
+  initial: 0,
+  start(s) {
+    if (!inTauri) return s.set(demo.notifications);
+    listen("notifications://count", s);
+    call("notifications_count").then((n) => n && s.set(n)).catch(() => {});
+  },
+});
+
 // Pictures apps put on their taskbar button (unread counts): window → image.
 export const overlays = source({
   initial: {},

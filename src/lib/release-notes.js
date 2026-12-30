@@ -12,6 +12,12 @@
 
 export const NOTES = [
   {
+    id: "notification-count",
+    icon: "bell",
+    title: "Notification count on the bell",
+    text: "The Notifications button now shows how many notifications are waiting in Windows' notification centre. You can turn the number off in the button's own settings.",
+  },
+  {
     id: "settings-search",
     icon: "search",
     title: "Search in Settings",
