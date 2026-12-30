@@ -6,6 +6,7 @@ import { call, inTauri } from "../../lib/tauri.js";
 import { icon } from "../../lib/icons.js";
 import { t } from "../../lib/i18n.js";
 import { CATALOG } from "../../lib/config.js";
+import { notificationCount } from "../data.js";
 
 /** The Windows logo, drawn as four tiles. */
 const START_ICON = `<svg class="ic ic-start" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8.4" height="8.4" rx="1.4"/><rect x="12.6" y="3" width="8.4" height="8.4" rx="1.4"/><rect x="3" y="12.6" width="8.4" height="8.4" rx="1.4"/><rect x="12.6" y="12.6" width="8.4" height="8.4" rx="1.4"/></svg>`;
@@ -32,7 +33,31 @@ export const start = shortcutButton("start", "start", START_ICON);
 export const search = shortcutButton("search", "search");
 export const taskview = shortcutButton("taskview", "taskview");
 export const widgetsWin = shortcutButton("widgets", "widgets");
-export const notifications = shortcutButton("notifications", "bell");
+
+/** The bell, with how many notifications are waiting. */
+export const notifications = {
+  render(el, item, ctx) {
+    el.innerHTML = `<button class="btn" data-mag>${icon("bell")}<i class="badge badge-alert"></i></button>`;
+    const b = el.firstChild;
+    const label = t(CATALOG.notifications.label);
+    let text = label;
+    const paint = (n) => {
+      const shown = !item.opts.badge || !n ? "" : n > 99 ? "99+" : String(n);
+      b.querySelector(".badge").textContent = shown;
+      text = shown ? `${label} (${shown})` : label;
+      b.setAttribute("aria-label", text);
+    };
+    paint(0);
+    b.addEventListener("click", () => {
+      ctx.hideTip();
+      call("shortcut", { name: "notifications" }).catch(() => {});
+    });
+    b.addEventListener("pointerenter", () => ctx.showTip(b, text));
+    b.addEventListener("pointerleave", () => ctx.hideTip());
+    return { destroy: notificationCount.subscribe(paint) };
+  },
+};
+
 export const quicksettings = shortcutButton("quicksettings", "toggles");
 export const clipboard = shortcutButton("clipboard", "clipboard");
 export const snip = shortcutButton("snip", "scissors");

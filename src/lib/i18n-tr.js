@@ -273,6 +273,7 @@ export const TR = {
   "Show upload too": "Yüklemeyi de göster",
   "Show window titles": "Pencere başlıklarını göster",
   "Show notification counts": "Bildirim sayılarını göster",
+  "Show how many are waiting": "Bekleyen bildirim sayısını göster",
   "Show window previews in the list": "Listede pencere önizlemelerini göster",
   "Folder": "Klasör",
   "Open": "Aç",
@@ -894,6 +895,10 @@ export const TR = {
   "Small fixes and improvements": "Küçük düzeltmeler ve iyileştirmeler",
   "Nothing new to learn this time.": "Bu sefer öğrenecek yeni bir şey yok.",
   // Release notes (src/lib/release-notes.js).
+  "A longer sound when a timer ends": "Zamanlayıcı bitince daha uzun ses",
+  "A finished timer now rings several times, for about 13 seconds, and no longer stays silent at times when you use more than one screen. Click the timer to silence it.": "Biten zamanlayıcı artık yaklaşık 13 saniye boyunca birkaç kez çalıyor ve birden fazla ekran kullanırken bazen sessiz kalmıyor. Susturmak için zamanlayıcıya tıkla.",
+  "Notification count on the bell": "Zilde bildirim sayısı",
+  "The Notifications button now shows how many notifications are waiting in Windows' notification centre. You can turn the number off in the button's own settings.": "Bildirimler düğmesi artık Windows bildirim merkezinde kaç bildirimin beklediğini gösteriyor. Sayıyı düğmenin kendi ayarlarından kapatabilirsin.",
   "Search in Settings": "Ayarlarda arama",
   "Find any setting, theme or widget from the box at the top left of Settings, or with Ctrl+F. Pick a result and its page opens with the setting highlighted.": "Ayarların sol üstündeki kutudan ya da Ctrl+F ile istediğin ayarı, temayı veya widget'ı bul. Sonucu seçince sayfası açılır ve ayar vurgulanır.",
   "A black capsule on the dock that changes shape with your music, YouTube audio, timers and stopwatches. Click it for the buttons. Turn it on in Settings → Live Island.": "Dock'ta müziğe, YouTube sesine, zamanlayıcılara ve kronometrelere göre şekil değiştiren siyah bir kapsül. Düğmeleri için tıkla. Ayarlar → Canlı Ada'dan açabilirsin.",

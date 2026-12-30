@@ -768,6 +768,11 @@ body.is-demo {
   text-align: center;
 }
 
+.badge-alert {
+  background: #e5484d;
+  color: #fff;
+}
+
 .badge:empty {
   display: none;
 }

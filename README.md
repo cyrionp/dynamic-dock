@@ -22,6 +22,9 @@ JavaScript and CSS, so the whole app stays small and light on RAM and CPU.
   from the context menu, an animated bounce on launch and notification
   counts (WhatsApp, Teams and other Store apps that badge their taskbar
   icon). Clicking an app with several windows shows a preview of each.
+- **Notifications button.** Opens Windows' notification centre and shows how
+  many notifications are waiting there. Only the number is read, not what
+  they say.
 - **Dynamic Launcher.** Press `Alt+Space` (or the dock's ✦ button, which
   the box grows out of) and type: apps from Start, open windows, Windows
   settings pages and tools, commands for the dock and the computer (lock,
